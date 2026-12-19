@@ -4,6 +4,11 @@ self.onmessage = function (ev) {
   const msg = ev.data || {};
   const id = msg.id;
   try {
+    if (msg.type === "ping") {
+      self.postMessage({ id, type: "pong", ok: true });
+      return;
+    }
+
     if (msg.type === "analyze") {
       const result = self.ExifEngine.analyzeImage(msg.buffer, self.ExifData.AI_SOFTWARE_PATTERNS);
       const copyClean = result.cleanBytes.slice();

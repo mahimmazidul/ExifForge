@@ -179,7 +179,7 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      ctx.font = "500 11px monospace";
+      ctx.font = "600 11px 'JetBrains Mono', monospace";
       ctx.fillStyle = pal.label;
       const labelText = state.label || `${state.lat.toFixed(2)}, ${state.lon.toFixed(2)}`;
       const tx = pin.x + 10 + ctx.measureText(labelText).width > w ? pin.x - 10 - ctx.measureText(labelText).width : pin.x + 10;

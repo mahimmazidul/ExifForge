@@ -57,27 +57,67 @@
   function createWorkerClient() {
     let worker = null;
     let seq = 0;
+    let ready = false;
+    let pingTimer = null;
     const pending = new Map();
+    const queue = [];
     const canSpawn = location.protocol === "http:" || location.protocol === "https:";
+
+    function runQueuedFallback() {
+      const queued = queue.splice(0, queue.length);
+      queued.forEach((q) => runFallback(q.msg).then(q.resolve, q.reject));
+    }
+
+    function degradeToFallback() {
+      if (pingTimer) { clearTimeout(pingTimer); pingTimer = null; }
+      if (worker) {
+        try { worker.terminate(); } catch (e) {}
+        worker = null;
+      }
+      ready = true;
+      runQueuedFallback();
+      const posted = Array.from(pending.values());
+      pending.clear();
+      posted.forEach((entry) => entry.reject(new Error("Worker unavailable")));
+    }
+
+    function postToWorker(q) {
+      try {
+        const id = ++seq;
+        pending.set(id, { resolve: q.resolve, reject: q.reject });
+        worker.postMessage({ ...q.msg, id }, q.transferables || []);
+      } catch (e) {
+        runFallback(q.msg).then(q.resolve, q.reject);
+      }
+    }
+
     if (canSpawn && typeof Worker !== "undefined") {
       try {
         worker = new Worker("js/worker.js");
         worker.onmessage = (ev) => {
           const msg = ev.data || {};
+          if (msg.type === "pong") {
+            ready = true;
+            if (pingTimer) { clearTimeout(pingTimer); pingTimer = null; }
+            const queued = queue.splice(0, queue.length);
+            queued.forEach((q) => postToWorker(q));
+            return;
+          }
           const entry = pending.get(msg.id);
           if (!entry) return;
           pending.delete(msg.id);
           if (msg.ok) entry.resolve(msg.result);
           else entry.reject(new Error(msg.error || "Worker error"));
         };
-        worker.onerror = () => {
-          pending.forEach((entry) => entry.reject(new Error("Worker crashed")));
-          pending.clear();
-          worker = null;
-        };
+        worker.onerror = () => degradeToFallback();
+        pingTimer = setTimeout(() => degradeToFallback(), 1200);
+        worker.postMessage({ type: "ping" });
       } catch (e) {
         worker = null;
+        ready = true;
       }
+    } else {
+      ready = true;
     }
 
     function runFallback(msg) {
@@ -142,11 +182,14 @@
 
     return {
       call(msg, transferables) {
-        if (!worker) return runFallback(msg);
         return new Promise((resolve, reject) => {
-          const id = ++seq;
-          pending.set(id, { resolve, reject });
-          worker.postMessage({ ...msg, id }, transferables || []);
+          if (!worker) {
+            runFallback(msg).then(resolve, reject);
+          } else if (ready) {
+            postToWorker({ msg, transferables, resolve, reject });
+          } else {
+            queue.push({ msg, transferables, resolve, reject });
+          }
         });
       }
     };
