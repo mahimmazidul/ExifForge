@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101112">
+  <meta name="theme-color" content="#efeeea">
   <title>ExifForge — Offline EXIF Metadata Utility</title>
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/dm-sans.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/instrument-serif-italic.woff2" crossorigin>
@@ -14,11 +14,11 @@
         var theme = saved === "light" || saved === "dark" ? saved : "light";
         document.documentElement.dataset.theme = theme;
         var themeColor = document.querySelector('meta[name="theme-color"]');
-        if (themeColor) themeColor.setAttribute("content", theme === "light" ? "#f9f8f4" : "#101112");
+        if (themeColor) themeColor.setAttribute("content", theme === "light" ? "#efeeea" : "#0c0c0b");
       } catch (e) {
         document.documentElement.dataset.theme = "light";
         var fallbackThemeColor = document.querySelector('meta[name="theme-color"]');
-        if (fallbackThemeColor) fallbackThemeColor.setAttribute("content", "#f9f8f4");
+        if (fallbackThemeColor) fallbackThemeColor.setAttribute("content", "#efeeea");
       }
     })();
   </script>

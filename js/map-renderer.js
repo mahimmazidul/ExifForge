@@ -68,27 +68,27 @@
       const light = typeof document !== "undefined" && document.documentElement.dataset.theme === "light";
       if (light) {
         return {
-          ocean: "#eeece5",
-          grid: "#e0ddd4",
-          land: "#d7d4ca",
-          coast: "#b7b3a7",
-          city: "#8d8a81",
-          crosshair: "#b39268",
-          accent: "#945b12",
-          pinRing: "#f9f8f4",
-          label: "#191816"
+          ocean: "#e7e5e0",
+          grid: "#dddbd4",
+          land: "#cfccc3",
+          coast: "#b9b6ac",
+          city: "#77756e",
+          crosshair: "#a09e96",
+          accent: "#e5441b",
+          pinRing: "#f7f6f3",
+          label: "#151513"
         };
       }
       return {
-        ocean: "#141518",
-        grid: "#1f2024",
-        land: "#222429",
-        coast: "#363840",
-        city: "#52545c",
-        crosshair: "#4d4030",
-        accent: "#cfa055",
-        pinRing: "#101112",
-        label: "#eae8e2"
+        ocean: "#121211",
+        grid: "#242422",
+        land: "#2a2a27",
+        coast: "#3a3a36",
+        city: "#6d6b63",
+        crosshair: "#6f4134",
+        accent: "#ff5b2e",
+        pinRing: "#0c0c0b",
+        label: "#edebe5"
       };
     }
 

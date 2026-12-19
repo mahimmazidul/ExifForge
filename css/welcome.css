@@ -75,8 +75,8 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: clamp(40px, 5.3vw, 54px);
-  font-weight: 400;
-  letter-spacing: -0.075em;
+  font-weight: 500;
+  letter-spacing: -0.06em;
   line-height: 0.98;
 }
 

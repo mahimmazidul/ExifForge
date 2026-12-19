@@ -2149,7 +2149,7 @@
     const btn = $("btnThemeToggle");
     if (btn) btn.textContent = resolved === "light" ? "Dark mode" : "Light mode";
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", resolved === "light" ? "#f9f8f4" : "#101112");
+    if (meta) meta.setAttribute("content", resolved === "light" ? "#efeeea" : "#0c0c0b");
     try {
       localStorage.setItem(THEME_KEY, resolved);
     } catch (e) {}
