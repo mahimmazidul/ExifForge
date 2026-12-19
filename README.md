@@ -22,11 +22,16 @@ The home screen gives you a quick, private start: choose a photo, drag one in, p
    * **Location** — click anywhere on the offline map to drop a pin, or pick one of 12 city presets
    * **Credit** — artist and copyright
 
-   You can also **copy from a photo** to clone its camera, lens, exposure and location, and save your favourite setups as presets in `localStorage`.
+   You can also **copy from a photo** to clone its camera, lens, exposure and location, and save your favourite setups as presets in `localStorage`. **Random** fills every section at once with a setup that holds together: a body, a lens that actually fits it, a city, a time in that city's own zone, and an exposure that lens can produce.
 
    A built-in physics check flags mismatched shutter/aperture/ISO (`EV100`), focal lengths or apertures outside the chosen lens's range, ISO outside the body's range, and dates in the future.
 
-3. **Export** — read back from the actual output file, not from your settings. Keep the original format or convert to **JPEG**, **PNG** or **WebP**, pick a quality and filename, check the size, and download — or grab the whole batch as a ZIP.
+   Two options change the pixels rather than the tags, so they always re-encode even when the format is set to Original:
+
+   * **Photo Finish pipeline** — balances grain between the centre and the edges, adds a soft vignette, re-encodes at Q92 and tags the file sRGB
+   * **Forensic Resistance** — re-encodes at Q94, randomises the sub-second timestamps and nudges the frame by a pixel
+
+3. **Export** — read back from the actual output file, not from your settings. Keep the original format or convert to **JPEG**, **PNG** or **WebP**, pick a quality and filename, check the size, and download — or grab the whole batch as a ZIP. Your last ten exports are listed underneath with their size and age.
 
 ## Supported formats
 
@@ -59,6 +64,9 @@ Pushes to `main` build and deploy to GitHub Pages automatically via `.github/wor
 * `src/lib/exif-write.ts` — TIFF/EXIF/GPS writer
 * `src/lib/build.ts` — strip, re-encode and rebuild pipeline
 * `src/lib/profile.ts` — device and city presets, timezone maths, sanity checks
+* `src/lib/processing.ts` — Photo Finish and Forensic Resistance canvas pass
+* `src/lib/icc.ts` — minimal sRGB profile used when a file has none
+* `src/lib/history.ts` — recent exports, kept in `localStorage`
 * `src/lib/zip.ts` — store-only ZIP builder for batch downloads
 * `src/components/` — the three-step UI, offline map and searchable pickers
 

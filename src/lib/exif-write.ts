@@ -20,7 +20,7 @@ export interface ExifFields {
   focal?: number;
   focal35?: number;
   gps?: { lat: number; lon: number };
-  extras?: { bodySerial?: string; ownerName?: string; lensSerial?: string; uniqueId?: string; comment?: string };
+  extras?: { bodySerial?: string; ownerName?: string; lensSerial?: string; uniqueId?: string; comment?: string; subSec?: string };
 }
 
 interface Entry {
@@ -167,6 +167,9 @@ export function buildTiff(f: ExifFields): Uint8Array {
   if (x?.lensSerial) ex.push(asc(0xa435, x.lensSerial));
   if (x?.uniqueId) ex.push(asc(0xa420, x.uniqueId));
   if (x?.comment) ex.push(bytes(0x9286, concat([utf8.encode("ASCII\0\0\0"), utf8.encode(x.comment)])));
+  if (x?.subSec) {
+    ex.push(asc(0x9290, x.subSec), asc(0x9291, x.subSec), asc(0x9292, x.subSec));
+  }
 
   if (f.gps) {
     gp.push(bytes(0x00, [2, 3, 0, 0], 1));

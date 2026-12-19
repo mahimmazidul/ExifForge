@@ -117,7 +117,7 @@ interface PChunk {
   end: number;
 }
 
-function walkPng(b: Uint8Array): PChunk[] {
+export function walkPng(b: Uint8Array): PChunk[] {
   const out: PChunk[] = [];
   let i = 8;
   while (i + 12 <= b.length) {
@@ -132,7 +132,7 @@ function walkPng(b: Uint8Array): PChunk[] {
   return out;
 }
 
-function pngChunk(type: string, data: Uint8Array) {
+export function pngChunk(type: string, data: Uint8Array) {
   const t = utf8.encode(type);
   const body = concat([t, data]);
   return concat([be32(data.length), body, be32(crc32(body))]);
@@ -160,7 +160,7 @@ interface WChunk {
   end: number;
 }
 
-function walkWebp(b: Uint8Array): WChunk[] {
+export function walkWebp(b: Uint8Array): WChunk[] {
   const out: WChunk[] = [];
   let i = 12;
   while (i + 8 <= b.length) {
@@ -173,7 +173,7 @@ function walkWebp(b: Uint8Array): WChunk[] {
   return out;
 }
 
-function webpChunk(id: string, data: Uint8Array) {
+export function webpChunk(id: string, data: Uint8Array) {
   return concat([utf8.encode(id), le32(data.length), data, data.length & 1 ? new Uint8Array(1) : new Uint8Array(0)]);
 }
 
@@ -490,4 +490,106 @@ function readWebp(b: Uint8Array, r: Report) {
 /** How many removable fields a report contains (structural tags excluded). */
 export function countFields(r: Report) {
   return r.tags.filter((t) => !t.soft).length + r.blocks.filter((x) => x.kind !== "icc").length;
+}
+
+/* ------------------------- ICC profiles ------------------------- */
+
+export function extractIcc(b: Uint8Array): Uint8Array | null {
+  const format = detectFormat(b);
+  try {
+    if (format === "jpeg") {
+      for (const seg of walkJpeg(b).segs)
+        if (seg.marker === 0xe2 && startsWith(b, seg.body, "ICC_PROFILE\0")) return b.subarray(seg.body + 14, seg.end);
+    } else if (format === "png") {
+      for (const c of walkPng(b)) if (c.type === "iCCP") return b.subarray(c.data, c.data + c.len);
+    } else if (format === "webp") {
+      for (const c of walkWebp(b)) if (c.id === "ICCP") return b.subarray(c.data, c.data + c.size);
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+const ICC_MAX = 65519;
+
+function jpegIccSegments(icc: Uint8Array): Uint8Array[] {
+  const total = Math.max(1, Math.ceil(icc.length / ICC_MAX));
+  const out: Uint8Array[] = [];
+  for (let i = 0; i < total; i++) {
+    const part = icc.subarray(i * ICC_MAX, Math.min((i + 1) * ICC_MAX, icc.length));
+    const payload = concat([utf8.encode("ICC_PROFILE\0"), new Uint8Array([i + 1, total]), part]);
+    const len = payload.length + 2;
+    out.push(concat([new Uint8Array([0xff, 0xe2, (len >> 8) & 255, len & 255]), payload]));
+  }
+  return out;
+}
+
+function embedIccJpeg(b: Uint8Array, icc: Uint8Array): Uint8Array {
+  const w = walkJpeg(b);
+  const out: Uint8Array[] = [new Uint8Array([0xff, 0xd8]), ...jpegIccSegments(icc)];
+  for (const seg of w.segs) {
+    if (seg.marker === 0xe2 && startsWith(b, seg.body, "ICC_PROFILE\0")) continue;
+    out.push(b.subarray(seg.start, seg.end));
+  }
+  out.push(b.subarray(w.scanStart, w.end));
+  return concat(out);
+}
+
+async function embedIccPng(b: Uint8Array, icc: Uint8Array): Promise<Uint8Array> {
+  const cs = new CompressionStream("deflate");
+  const stream = new Blob([icc as BlobPart]).stream().pipeThrough(cs);
+  const comp = new Uint8Array(await new Response(stream).arrayBuffer());
+  const chunk = pngChunk("iCCP", concat([utf8.encode("ICC profile\0"), new Uint8Array([0]), comp]));
+  const out: Uint8Array[] = [b.subarray(0, 8)];
+  let placed = false;
+  for (const c of walkPng(b)) {
+    if (c.type === "iCCP") continue;
+    out.push(b.subarray(c.start, c.end));
+    if (c.type === "IHDR" && !placed) {
+      out.push(chunk);
+      placed = true;
+    }
+  }
+  return concat(out);
+}
+
+function embedIccWebp(b: Uint8Array, icc: Uint8Array, width: number, height: number): Uint8Array {
+  const chunks = walkWebp(b);
+  const vp8x = chunks.find((c) => c.id === "VP8X");
+  const rest = chunks.filter((c) => !["VP8X", "ICCP"].includes(c.id));
+  const parts: Uint8Array[] = [];
+
+  if (vp8x) {
+    const d = new Uint8Array(10);
+    d[0] = b[vp8x.data] | 0x20;
+    d.set(b.subarray(vp8x.data + 1, vp8x.data + 10), 1);
+    parts.push(webpChunk("VP8X", d));
+  } else {
+    const d = new Uint8Array(10);
+    d[0] = 0x20;
+    const w = Math.max(1, width) - 1;
+    const h = Math.max(1, height) - 1;
+    d[4] = w & 255;
+    d[5] = (w >> 8) & 255;
+    d[6] = (w >> 16) & 255;
+    d[7] = h & 255;
+    d[8] = (h >> 8) & 255;
+    d[9] = (h >> 16) & 255;
+    parts.push(webpChunk("VP8X", d));
+  }
+  parts.push(webpChunk("ICCP", icc));
+  for (const c of rest) parts.push(b.subarray(c.start, c.end));
+
+  const body = concat([utf8.encode("WEBP"), ...parts]);
+  return concat([utf8.encode("RIFF"), le32(body.length), body]);
+}
+
+/** Attach an ICC profile to an already-encoded image, replacing any existing one. */
+export async function embedIcc(b: Uint8Array, icc: Uint8Array, width: number, height: number): Promise<Uint8Array> {
+  const format = detectFormat(b);
+  if (format === "jpeg") return embedIccJpeg(b, icc);
+  if (format === "png") return embedIccPng(b, icc);
+  if (format === "webp") return embedIccWebp(b, icc, width, height);
+  return b;
 }

@@ -12,6 +12,7 @@ import {
   loadPresets,
   pinProfile,
   profileFromSummary,
+  randomSetup,
   resolveOffset,
   savePresets,
   suggestExposure,
@@ -56,6 +57,20 @@ function Section({ title, summary, on, onToggle, children }: { title: string; su
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function ToggleRow({ title, summary, on, onChange }: { title: string; summary: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className={cn("flex w-full items-start justify-between gap-4 rounded-2xl border bg-raised px-4 py-3.5 text-left transition-[border-color] duration-500 ease-out-quint hover:border-ink", on ? "border-line-strong" : "border-line")}>
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="mt-0.5 block text-[13px] leading-relaxed text-mute">{summary}</span>
+      </span>
+      <span className={cn("relative mt-1 h-[22px] w-[38px] shrink-0 rounded-full transition-colors duration-300 ease-out-quint", on ? "bg-ink" : "bg-line-strong")}>
+        <span className={cn("absolute left-[3px] top-[3px] h-4 w-4 rounded-full transition-transform duration-300 ease-out-quint", on ? "translate-x-4 bg-on-ink" : "translate-x-0 bg-raised")} />
+      </span>
+    </button>
   );
 }
 
@@ -150,6 +165,14 @@ export function RewritePanel({ settings, setSettings, notify, onBack, onNext }: 
               </button>
             </span>
           ))}
+          <Button size="sm" variant="secondary" onClick={() => {
+            const r = randomSetup();
+            setSettings((v) => ({ ...v, profile: { ...v.profile, ...r.profile }, sections: r.sections }));
+            notify("Random setup applied.");
+          }}>
+            <IconDice size={13} />
+            Random
+          </Button>
           {naming ? (
             <form onSubmit={(e) => { e.preventDefault(); savePreset(); }} className="flex items-center gap-1">
               <input autoFocus value={presetName} onChange={(e) => setPresetName(e.target.value)} onBlur={() => !presetName && setNaming(false)} placeholder="Name this setup" className="h-8 w-36 rounded-lg border border-ink bg-raised px-2.5 text-[13px] outline-none" />
@@ -269,6 +292,29 @@ export function RewritePanel({ settings, setSettings, notify, onBack, onNext }: 
             <Input value={p.copyright} onChange={set("copyright")} placeholder="© Year Name" />
           </Field>
         </Section>
+      </div>
+
+      <div className="px-5 pb-5 sm:px-6">
+        <Kicker className="mb-2">Processing · changes pixels</Kicker>
+        <div className="space-y-2">
+          <ToggleRow
+            title="Photo Finish pipeline"
+            summary="Balances grain between the centre and the edges, adds a soft vignette, re-encodes at Q92 and tags the file sRGB."
+            on={settings.finish}
+            onChange={(v) => setSettings((s) => ({ ...s, finish: v }))}
+          />
+          <ToggleRow
+            title="Forensic Resistance"
+            summary="Re-encodes at Q94, randomises the sub-second timestamps and nudges the frame by a pixel."
+            on={settings.forensic}
+            onChange={(v) => setSettings((s) => ({ ...s, forensic: v }))}
+          />
+        </div>
+        {(settings.finish || settings.forensic) && (
+          <p className="mt-2.5 text-xs leading-relaxed text-mute">
+            Both re-encode the image, so pixels change and the file is rebuilt even on <span className="font-mono">Original</span> format.
+          </p>
+        )}
       </div>
 
       <AnimatePresence initial={false}>

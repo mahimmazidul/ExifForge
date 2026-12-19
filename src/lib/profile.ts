@@ -41,6 +41,8 @@ export interface Settings {
   keepIcc: boolean;
   target: Target;
   quality: number;
+  finish: boolean;
+  forensic: boolean;
 }
 
 export const SECTION_KEYS: (keyof Sections)[] = ["device", "exposure", "time", "location", "credit"];
@@ -73,6 +75,8 @@ export const defaultSettings = (): Settings => ({
   keepIcc: true,
   target: "original",
   quality: 92,
+  finish: false,
+  forensic: false,
 });
 
 /* ---------- time zones ---------- */
@@ -335,6 +339,53 @@ export function profileFromSummary(sum: ExifSummary): { profile: Partial<Profile
     sections.credit = true;
   }
   return { profile, sections };
+}
+
+/* ---------- random ---------- */
+
+function pick<T>(a: T[]): T {
+  return a[Math.floor(Math.random() * a.length)];
+}
+
+/** A random wall-clock time in the last ~16 months, expressed in the given zone. */
+function randomLocalString(tz: string): string {
+  const now = Date.now();
+  const start = now - 500 * 864e5;
+  const t = start + Math.random() * (now - start);
+  let parts: Record<string, string> = {};
+  try {
+    const f = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+    parts = Object.fromEntries(f.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  } catch {
+    const d = new Date(t);
+    const p = (n: number) => String(n).padStart(2, "0");
+    parts = { year: String(d.getFullYear()), month: p(d.getMonth() + 1), day: p(d.getDate()), hour: p(d.getHours()), minute: p(d.getMinutes()), second: p(d.getSeconds()) };
+  }
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+/**
+ * A complete, self-consistent setup: random body, a lens that fits it, a city,
+ * a time in that city's zone and an exposure the lens can actually produce.
+ * Credit is deliberately left off — inventing an author is a different decision.
+ */
+export function randomSetup(): { profile: Partial<Profile>; sections: Sections } {
+  const device = pick(DEVICES);
+  const lens = pick(device.lenses);
+  const city = pick(CITIES);
+
+  const base: Partial<Profile> = {
+    ...deviceProfile(device),
+    ...lensProfile(lens),
+    ...cityProfile(city),
+    date: randomLocalString(city.tz),
+  };
+  const exposure = suggestExposure({ ...emptyProfile(), ...base } as Profile);
+
+  return {
+    profile: { ...base, ...exposure },
+    sections: { device: true, exposure: true, time: true, location: true, credit: false },
+  };
 }
 
 /* ---------- presets ---------- */

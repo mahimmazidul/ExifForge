@@ -4,6 +4,7 @@ import { canGoLossless, type Target } from "@/lib/build";
 import { GROUP_ORDER, type Group, type Tag } from "@/lib/exif-read";
 import type { Settings } from "@/lib/profile";
 import type { BuildState, Item } from "@/lib/store";
+import { sinceLabel, type HistoryEntry } from "@/lib/history";
 import { cn } from "@/utils/cn";
 import { Kicker, PanelBody, PanelFooter } from "./panel";
 import { Button, Field, IconBack, IconCheck, IconDownload, IconInfo, IconWarn, Input, Segmented, Slider } from "./ui";
@@ -17,11 +18,13 @@ interface Props {
   name: string;
   onName: (v: string) => void;
   progress: { done: number; total: number } | null;
+  history: HistoryEntry[];
+  onClearHistory: () => void;
   onBack: () => void;
   onDownload: (all: boolean) => void;
 }
 
-export function ExportPanel({ items, active, settings, setSettings, built, name, onName, progress, onBack, onDownload }: Props) {
+export function ExportPanel({ items, active, settings, setSettings, built, name, onName, progress, history, onClearHistory, onBack, onDownload }: Props) {
   const src = active.src;
   const lossless = !!src && canGoLossless(src);
   const target: Target = settings.target === "original" && !lossless ? "jpeg" : settings.target;
@@ -39,6 +42,7 @@ export function ExportPanel({ items, active, settings, setSettings, built, name,
   const ext = res?.ext ?? (target === "original" ? (src?.report.format === "jpeg" ? "jpg" : src?.report.format) : target === "jpeg" ? "jpg" : target);
   const delta = res && active.size ? ((res.bytes.length - active.size) / active.size) * 100 : 0;
   const lossy = target === "jpeg" || target === "webp";
+  const processing = settings.finish || settings.forensic;
   const busy = !!progress;
 
   return (
@@ -106,13 +110,17 @@ export function ExportPanel({ items, active, settings, setSettings, built, name,
           />
           <p className="mt-2 flex items-start gap-2 text-xs text-mute">
             <IconInfo size={13} className="mt-px shrink-0" />
-            {target === "original" ? "Pixels stay exactly as they were. Only the metadata is rebuilt." : "The image is decoded and encoded again, so pixels are recompressed."}
+            {processing && target === "original"
+              ? "Photo Finish / Forensic Resistance re-render the pixels, then the metadata is rebuilt."
+              : target === "original"
+                ? "Pixels stay exactly as they were. Only the metadata is rebuilt."
+                : "The image is decoded and encoded again, so pixels are recompressed."}
           </p>
         </Field>
 
         {lossy && (
-          <Field label="Quality" hint={`${settings.quality}%`}>
-            <Slider value={settings.quality} min={50} max={100} onChange={(v) => setSettings((s) => ({ ...s, quality: v }))} />
+          <Field label="Quality" hint={processing ? (settings.forensic ? "pinned 94" : "pinned 92") : `${settings.quality}%`}>
+            <Slider value={processing ? (settings.forensic ? 94 : 92) : settings.quality} min={50} max={100} onChange={(v) => setSettings((s) => ({ ...s, quality: v }))} />
           </Field>
         )}
 
@@ -122,6 +130,33 @@ export function ExportPanel({ items, active, settings, setSettings, built, name,
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[12px] text-faint">.{ext}</span>
           </div>
         </Field>
+
+        {history.length > 0 && (
+          <div>
+            <Kicker
+              right={
+                <button type="button" onClick={onClearHistory} className="text-faint transition-colors hover:text-ink">
+                  Clear
+                </button>
+              }
+            >
+              Recent exports
+            </Kicker>
+            <ul className="mt-1.5 divide-y divide-line">
+              {history.map((h) => (
+                <li key={h.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 truncate font-mono text-[12.5px]" title={`${h.name}.${h.ext}`}>
+                    {h.name}.{h.ext}
+                  </span>
+                  <span className="num flex shrink-0 items-center gap-3 font-mono text-[12px] text-faint">
+                    <span>{fmtBytes(h.bytes)}</span>
+                    <span>{sinceLabel(h.at)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="num flex items-center justify-between rounded-xl bg-bg px-4 py-3 font-mono text-[12.5px]">
           <span className="text-mute">{fmtBytes(active.size)}</span>

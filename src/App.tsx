@@ -8,6 +8,7 @@ import { StripPanel } from "@/components/StripPanel";
 import { Welcome } from "@/components/Welcome";
 import { Button, IconButton, IconMoon, IconPlus, IconSun, Kbd, Logo } from "@/components/ui";
 import { build, canGoLossless, type Target } from "@/lib/build";
+import { clearHistory, loadHistory, pushHistory, type HistoryEntry } from "@/lib/history";
 import { defaultSettings, toFields, type Settings } from "@/lib/profile";
 import { makeSample } from "@/lib/sample";
 import { baseName, download, useBuild, useItems } from "@/lib/store";
@@ -39,6 +40,7 @@ export default function App() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [sampleBusy, setSampleBusy] = useState(false);
+  const [history, setHistory] = useState<HistoryEntry[]>(loadHistory);
   const [theme, setTheme] = useState<"light" | "dark">(() => (document.documentElement.dataset.theme === "dark" ? "dark" : "light"));
   const fileInput = useRef<HTMLInputElement>(null);
   const prevStep = useRef<Step>("strip");
@@ -51,7 +53,11 @@ export default function App() {
   const stripped = useBuild(active?.src, lossless ? { target: "original", quality: 0.92, keepIcc: settings.keepIcc, fields: null } : null, 0);
   const fields = useMemo(() => toFields(settings), [settings]);
   const targetFor = useCallback((src: NonNullable<typeof active>["src"]): Target => (settings.target === "original" && src && !canGoLossless(src) ? "jpeg" : settings.target), [settings.target]);
-  const built = useBuild(active?.src, step === "export" && active?.src ? { target: targetFor(active.src), quality: settings.quality / 100, keepIcc: settings.keepIcc, fields } : null, 220);
+  const built = useBuild(
+    active?.src,
+    step === "export" && active?.src ? { target: targetFor(active.src), quality: settings.quality / 100, keepIcc: settings.keepIcc, fields, finish: settings.finish, forensic: settings.forensic } : null,
+    220,
+  );
 
   /* ---------- theme ---------- */
   const flipTheme = () => {
@@ -156,7 +162,9 @@ export default function App() {
     if (!all) {
       const r = built.result;
       if (!r) return;
-      download(new Blob([r.bytes as BlobPart], { type: r.mime }), `${nameFor(active.id, active.name)}.${r.ext}`);
+      const file = `${nameFor(active.id, active.name)}.${r.ext}`;
+      download(new Blob([r.bytes as BlobPart], { type: r.mime }), file);
+      setHistory(pushHistory({ name: file.replace(/\.[^.]+$/, ""), ext: r.ext, bytes: r.bytes.length }));
       return;
     }
     const list = items.filter((i) => i.status === "ready" && i.src);
@@ -165,7 +173,7 @@ export default function App() {
       const files: { name: string; data: Uint8Array }[] = [];
       const used = new Set<string>();
       for (const it of list) {
-        const r = await build(it.src!, { target: targetFor(it.src), quality: settings.quality / 100, keepIcc: settings.keepIcc, fields });
+        const r = await build(it.src!, { target: targetFor(it.src), quality: settings.quality / 100, keepIcc: settings.keepIcc, fields, finish: settings.finish, forensic: settings.forensic });
         const stem = nameFor(it.id, it.name);
         let nm = `${stem}.${r.ext}`;
         for (let k = 2; used.has(nm.toLowerCase()); k++) nm = `${stem} (${k}).${r.ext}`;
@@ -174,7 +182,9 @@ export default function App() {
         setProgress({ done: files.length, total: list.length });
         await new Promise((res) => setTimeout(res, 0));
       }
-      download(buildZip(files), "exifforge-batch.zip");
+      const zip = buildZip(files);
+      download(zip, "exifforge-batch.zip");
+      setHistory(pushHistory({ name: "exifforge-batch", ext: "zip", bytes: zip.size }));
       notify(`Saved ${files.length} clean photos.`);
     } catch (e) {
       notify(e instanceof Error ? e.message : "Export failed.");
@@ -250,7 +260,7 @@ export default function App() {
                       {step === "strip" && <StripPanel key={active.id} item={active} settings={settings} onKeepIcc={(v) => setSettings((s) => ({ ...s, keepIcc: v }))} stripped={stripped} onNext={() => go("rewrite")} onSkip={() => go("export")} />}
                       {step === "rewrite" && <RewritePanel settings={settings} setSettings={setSettings} notify={notify} onBack={() => go("strip")} onNext={() => go("export")} />}
                       {step === "export" && active.status === "ready" && (
-                        <ExportPanel items={items} active={active} settings={settings} setSettings={setSettings} built={built} name={names[active.id] ?? defaultName(active.name)} onName={(v) => setNames((n) => ({ ...n, [active.id]: v }))} progress={progress} onBack={() => go("rewrite")} onDownload={doDownload} />
+                        <ExportPanel items={items} active={active} settings={settings} setSettings={setSettings} built={built} name={names[active.id] ?? defaultName(active.name)} onName={(v) => setNames((n) => ({ ...n, [active.id]: v }))} progress={progress} history={history} onClearHistory={() => setHistory(clearHistory())} onBack={() => go("rewrite")} onDownload={doDownload} />
                       )}
                       {step === "export" && active.status !== "ready" && <p className="p-6 text-sm text-mute">{active.status === "error" ? active.error : "Reading the photo…"}</p>}
                     </motion.div>

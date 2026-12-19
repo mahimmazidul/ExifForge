@@ -1,4 +1,5 @@
-import { rebuildJpeg, rebuildPng, rebuildWebp, readReport, detectFormat, type Report } from "./containers";
+import { rebuildJpeg, rebuildPng, rebuildWebp, readReport, type Report } from "./containers";
+import { renderProcessed } from "./processing";
 import { buildTiff, type ExifFields } from "./exif-write";
 
 export type Target = "original" | "jpeg" | "png" | "webp";
@@ -17,6 +18,10 @@ export interface BuildOptions {
   quality: number;
   keepIcc: boolean;
   fields: ExifFields | null;
+  /** Photo Finish pipeline: balance sensor noise, add a vignette, re-encode at Q92, tag sRGB */
+  finish?: boolean;
+  /** Forensic Resistance: re-encode at Q94, randomise sub-second, ±1px crop */
+  forensic?: boolean;
 }
 
 export interface BuildResult {
@@ -34,51 +39,42 @@ export function canGoLossless(src: Source) {
   return ["jpeg", "png", "webp"].includes(src.report.format);
 }
 
-async function encode(src: Source, fmt: "jpeg" | "png" | "webp", quality: number) {
-  const bmp = await createImageBitmap(src.blob);
-  const canvas = document.createElement("canvas");
-  canvas.width = bmp.width;
-  canvas.height = bmp.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas isn't available in this browser.");
-  if (fmt === "jpeg") {
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  ctx.drawImage(bmp, 0, 0);
-  const { width, height } = bmp;
-  bmp.close();
-  const blob: Blob | null = await new Promise((res) => canvas.toBlob(res, MIME[fmt], fmt === "png" ? undefined : quality));
-  canvas.width = canvas.height = 0;
-  if (!blob) throw new Error("Couldn't encode the image.");
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  if (detectFormat(bytes) !== fmt) throw new Error(`This browser can't write ${fmt.toUpperCase()} files. Pick another format.`);
-  return { bytes, width, height };
-}
-
 export async function build(src: Source, opt: BuildOptions): Promise<BuildResult> {
-  const lossless = opt.target === "original" && canGoLossless(src);
+  const finish = !!opt.finish;
+  const forensic = !!opt.forensic;
+  // Photo Finish and Forensic Resistance both change pixels, so they always re-encode.
+  const lossless = opt.target === "original" && canGoLossless(src) && !finish && !forensic;
   const fmt = (lossless ? src.report.format : opt.target === "original" ? "jpeg" : opt.target) as "jpeg" | "png" | "webp";
 
   let bytes = src.bytes;
   let orientation = src.report.orientation;
   let w = src.width;
   let h = src.height;
-  if (!lossless) {
-    const enc = await encode(src, fmt, opt.quality);
-    bytes = enc.bytes;
-    w = enc.width;
-    h = enc.height;
+
+  if (lossless) {
+    if (orientation >= 5) [w, h] = [h, w];
+  } else {
+    const pass = await renderProcessed(src.blob, src.bytes, { fmt, quality: opt.quality, finish, forensic, keepIcc: opt.keepIcc });
+    bytes = pass.bytes;
+    w = pass.width;
+    h = pass.height;
     orientation = 1;
-  } else if (orientation >= 5) {
-    [w, h] = [h, w];
+  }
+
+  let fields = opt.fields;
+  if (fields && forensic && fields.local) {
+    // Forensic Resistance randomises the sub-second part of the timestamps.
+    const subSec = String(Math.floor(Math.random() * 100)).padStart(2, "0");
+    fields = { ...fields, extras: { ...(fields.extras ?? {}), subSec } };
   }
 
   let tiff: Uint8Array | null = null;
-  if (opt.fields) tiff = buildTiff({ ...opt.fields, orientation, width: w, height: h });
+  if (fields) tiff = buildTiff({ ...fields, orientation, width: w, height: h });
   else if (orientation > 1 && fmt !== "png") tiff = buildTiff({ orientation });
 
-  const keepIcc = lossless && opt.keepIcc;
+  // The lossless path keeps whatever profile the original had. The processed path
+  // already wrote its profile, so it must not be stripped on the way through.
+  const keepIcc = lossless ? opt.keepIcc : true;
   const out =
     fmt === "jpeg"
       ? rebuildJpeg(bytes, { keepIcc, exif: tiff })
