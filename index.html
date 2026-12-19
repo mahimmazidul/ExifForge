@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111214">
+  <title>ExifForge — Offline EXIF Metadata Utility</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <circle cx="14" cy="14" r="11" stroke="#e8e7e3" stroke-width="1.6"/>
+            <circle cx="14" cy="14" r="4.5" stroke="#d49b4b" stroke-width="1.6"/>
+            <line x1="14" y1="1.5" x2="14" y2="4.5" stroke="#66686e" stroke-width="1.3"/>
+            <line x1="14" y1="23.5" x2="14" y2="26.5" stroke="#66686e" stroke-width="1.3"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1 class="brand-title">ExifForge</h1>
+            <span class="badge badge-offline">offline</span>
+          </div>
+          <p class="brand-tagline">Craft perfect image metadata. Offline. Private.</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="forensicBadge" class="badge badge-original">standard</span>
+        <button id="btnHeaderDemo" class="btn btn-sm" type="button">Load Demo</button>
+        <button id="btnHeaderReset" class="btn btn-ghost btn-sm" type="button">Reset</button>
+      </div>
+    </header>
+
+    <div class="nav-bar-wrap">
+      <nav class="section-tabs" role="tablist" aria-label="ExifForge workflow sections">
+        <button id="tab-strip" class="tab-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-strip" data-tab="strip">
+          <span class="tab-step">01</span> Strip
+        </button>
+        <button id="tab-inject" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-inject" data-tab="inject">
+          <span class="tab-step">02</span> Inject
+        </button>
+        <button id="tab-preview" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-preview" data-tab="preview">
+          <span class="tab-step">03</span> Preview
+        </button>
+        <button id="tab-export" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-export" data-tab="export">
+          <span class="tab-step">04</span> Export
+        </button>
+      </nav>
+
+      <div id="activeFilePill" class="active-file-pill">
+        <span class="badge badge-original">no image</span>
+        <strong>drop a file to begin</strong>
+      </div>
+    </div>
+
+    <main class="workspace-main">
+      <section id="panel-strip" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-strip">
+        <div class="section-block">
+          <div class="mode-switch-row">
+            <div class="card-title-group">
+              <h2 class="card-title">Image Intake &amp; Auto-Stripper</h2>
+              <p class="card-subtitle">Removes EXIF, GPS, XMP, IPTC, ICC, Photoshop IRB, COM markers, thumbnails, and software traces on load.</p>
+            </div>
+
+            <label class="toggle-control">
+              <input id="batchModeToggle" type="checkbox">
+              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+              <span>Batch mode (max 20)</span>
+            </label>
+          </div>
+
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload image files by clicking or dragging and dropping">
+            <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
+            <div class="dropzone-title">Drop an image here, or choose a file</div>
+            <p class="dropzone-desc">Parsed and rebuilt locally in a Web Worker. No uploads, no network requests.</p>
+            <div class="dropzone-meta">JPEG &middot; PNG &middot; WEBP &middot; HEIC</div>
+            <div class="dropzone-actions">
+              <button id="btnSelectFile" class="btn btn-primary" type="button">Select Photo</button>
+              <button id="btnDemoInline" class="btn btn-ghost" type="button">Generate sample JPEG with dirty tags</button>
+            </div>
+          </div>
+
+          <div id="intakeError" class="alert-banner is-error hidden" role="alert">
+            <div id="intakeErrorText"></div>
+          </div>
+        </div>
+
+        <div id="stripSkeleton" class="section-block hidden" aria-live="polite">
+          <div class="grid-stats">
+            <div class="skeleton" style="height: 54px;"></div>
+            <div class="skeleton" style="height: 54px;"></div>
+            <div class="skeleton" style="height: 54px;"></div>
+            <div class="skeleton" style="height: 54px;"></div>
+          </div>
+          <div class="skeleton" style="height: 140px;"></div>
+        </div>
+
+        <div id="stripResultsWrap" class="hidden" style="display:flex;flex-direction:column;gap:32px;">
+          <div class="grid-stats">
+            <div class="stat-card">
+              <span class="stat-label">Stripped Fields</span>
+              <span id="statStrippedCount" class="stat-value is-stripped">0</span>
+              <span class="stat-note">Tags &amp; segments removed</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Original Size</span>
+              <span id="statOrigSize" class="stat-value">0 KB</span>
+              <span id="statOrigFormat" class="stat-note">JPEG &middot; —</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Clean Size</span>
+              <span id="statCleanSize" class="stat-value is-accent">0 KB</span>
+              <span id="statBytesSaved" class="stat-note">0 B removed</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Software Traces</span>
+              <span id="statFingerprints" class="stat-value is-injected">0</span>
+              <span class="stat-note">Fingerprints eliminated</span>
+            </div>
+          </div>
+
+          <div id="fingerprintBanner" class="alert-banner is-warning hidden">
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <strong>Detected software and AI markers purged from binary:</strong>
+              <div id="fingerprintChips" class="chip-list"></div>
+            </div>
+          </div>
+
+          <div class="grid-preview-top">
+            <div class="section-block" style="padding-top:0;border-top:none;">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <h3 class="card-title">Purged Metadata Log</h3>
+                  <p id="strippedSegmentsSummary" class="card-subtitle">0 segments removed</p>
+                </div>
+                <button id="btnGoToInject" class="btn btn-primary btn-sm" type="button">Continue to Inject</button>
+              </div>
+              <div id="strippedAccordion" class="accordion-group"></div>
+            </div>
+
+            <div class="section-block" style="padding-top:0;border-top:none;">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <h3 class="card-title">Source Preview</h3>
+                  <p id="scanStatusLabel" class="card-subtitle">Clean binary reconstructed</p>
+                </div>
+              </div>
+              <div id="scanStage" class="scan-stage">
+                <img id="scanPreviewImg" alt="Uploaded image preview">
+                <div id="scanLine" class="scan-line hidden"></div>
+              </div>
+              <div id="batchIntakePanel" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding-top:8px;">
+                <div class="row-between">
+                  <span class="badge badge-accent" id="batchCountBadge">0 files queued</span>
+                  <button id="btnClearBatch" class="btn btn-ghost btn-sm" type="button">Clear queue</button>
+                </div>
+                <div id="batchIntakeList" class="batch-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-inject" class="tab-panel" role="tabpanel" aria-labelledby="tab-inject">
+        <div class="grid-inject-top">
+          <div class="section-block" style="padding-top:0;border-top:none;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Device Profile</h2>
+                <p class="card-subtitle">23 smartphones, DSLRs, and mirrorless bodies with matched lenses.</p>
+              </div>
+              <button id="btnRandomDevice" class="btn btn-ghost btn-sm" type="button">Randomize</button>
+            </div>
+
+            <div id="deviceFilterPills" class="filter-pills" role="group" aria-label="Filter device brands"></div>
+            <div id="deviceGrid" class="device-grid"></div>
+
+            <div class="lens-bar">
+              <div class="floating-field">
+                <select id="lensSelect" class="floating-select"></select>
+                <label class="floating-label" for="lensSelect">Matched Lens</label>
+              </div>
+              <div id="styleSelectWrap" class="floating-field">
+                <select id="styleSelect" class="floating-select"></select>
+                <label id="styleSelectLabel" class="floating-label" for="styleSelect">Color Profile</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-block" style="padding-top:0;border-top:none;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">GPS Location</h2>
+                <p class="card-subtitle">Neighborhood clusters with offset-synced UTC time.</p>
+              </div>
+              <button id="btnRandomLocation" class="btn btn-ghost btn-sm" type="button">Randomize</button>
+            </div>
+
+            <div class="floating-field">
+              <select id="citySelect" class="floating-select"></select>
+              <label class="floating-label" for="citySelect">City Preset</label>
+            </div>
+
+            <div class="map-container">
+              <canvas id="gpsMapCanvas" class="map-canvas"></canvas>
+              <div class="map-zoom-toggle">
+                <button type="button" class="map-zoom-btn is-active" data-map-zoom="world">World</button>
+                <button type="button" class="map-zoom-btn" data-map-zoom="region">Region</button>
+              </div>
+              <div class="map-hud">
+                <span id="mapHudCoords">40.7549° N, 73.9721° W</span>
+                <span id="mapHudMeta">Alt 24m &middot; UTC -04:00</span>
+              </div>
+            </div>
+
+            <div class="grid-2" style="gap:20px;">
+              <div class="floating-field">
+                <input id="inputLat" class="floating-input is-mono" type="number" step="0.0001" min="-85" max="85" value="40.7549">
+                <label class="floating-label" for="inputLat">Latitude</label>
+              </div>
+              <div class="floating-field">
+                <input id="inputLon" class="floating-input is-mono" type="number" step="0.0001" min="-180" max="180" value="-73.9721">
+                <label class="floating-label" for="inputLon">Longitude</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h3 class="card-title">Photo Finish Pipeline</h3>
+              <p class="card-subtitle">Balances center/edge sensor noise, adds radial illumination falloff, normalizes JPEG compression at Q92, and embeds sRGB ICC.</p>
+            </div>
+            <label class="toggle-control">
+              <input id="finishToggle" type="checkbox">
+              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+              <span>Enable Photo Finish</span>
+            </label>
+          </div>
+
+          <div class="advanced-grid">
+            <div class="mini-panel">
+              <div class="mini-panel-title">
+                <span>Noise Harmonization</span>
+                <label class="toggle-control">
+                  <input id="finishAutoToggle" type="checkbox" checked>
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                  <span>Auto</span>
+                </label>
+              </div>
+              <p class="mini-panel-desc">Searches blur sigma (0.7–1.8) and luminance-weighted grain (0.8–2.2) so center/edge local noise ratio converges near 1.00 after encoding.</p>
+              <div id="finishRatioText" class="mono text-dim" style="font-size:11px;">Center/Edge ratio: pending analysis</div>
+            </div>
+
+            <div class="mini-panel">
+              <div class="range-wrap">
+                <div class="range-header">
+                  <span class="range-label">Radial Vignette Falloff</span>
+                  <span id="finishVignetteVal" class="range-value">10%</span>
+                </div>
+                <input id="finishVignetteSlider" class="styled-range" type="range" min="0" max="25" step="1" value="10">
+              </div>
+              <p class="mini-panel-desc">Applies continuous quadratic illumination dropoff across the frame from center to corners.</p>
+            </div>
+
+            <div class="mini-panel">
+              <div class="mini-panel-title">
+                <span>sRGB ICC &amp; Compression</span>
+                <label class="toggle-control">
+                  <input id="finishIccToggle" type="checkbox" checked>
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                  <span>ICC</span>
+                </label>
+              </div>
+              <p class="mini-panel-desc">Normalizes JPEG to one baseline pass at Q92 and attaches an embedded sRGB IEC61966-2.1 color profile (APP2, 2.6 KB).</p>
+              <div id="finishParamsText" class="mono text-dim" style="font-size:11px;">Output profile: disabled</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h3 class="card-title">Forensic Options, Reference Clone &amp; Presets</h3>
+              <p class="card-subtitle">Re-encoding options, real-photo EXIF cloning, and localStorage profiles.</p>
+            </div>
+          </div>
+
+          <div class="advanced-grid">
+            <div class="mini-panel">
+              <div class="mini-panel-title">
+                <span>Forensic Resistance</span>
+                <label class="toggle-control">
+                  <input id="forensicToggle" type="checkbox">
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+              </div>
+              <p class="mini-panel-desc">Recompresses JPEG at Q94, strips JFIF header, randomizes SubSecTime, and applies a ±1px crop to break perceptual hashes.</p>
+              <div id="forensicStatusText" class="mono text-dim" style="font-size:11px;">Disabled (lossless binary rebuild for JPEG)</div>
+            </div>
+
+            <div class="mini-panel">
+              <div class="mini-panel-title">
+                <span>Reference Photo</span>
+                <span id="refBadge" class="badge badge-original">optional</span>
+              </div>
+              <p class="mini-panel-desc">Load a real photo to copy its device, lens, GPS, timestamps, and exposure tags onto your target image.</p>
+              <div class="row-inline">
+                <input id="refFileInput" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+                <button id="btnLoadRef" class="btn btn-sm" type="button">Load Reference</button>
+                <button id="btnClearRef" class="btn btn-ghost btn-sm hidden" type="button">Clear</button>
+              </div>
+              <div id="refSummary" class="mono text-dim" style="font-size:11px;">No reference photo active</div>
+            </div>
+
+            <div class="mini-panel">
+              <div class="mini-panel-title">
+                <span>Saved Presets</span>
+                <span class="badge badge-accent">local</span>
+              </div>
+              <div class="row-inline" style="flex-wrap:nowrap;align-items:flex-end;">
+                <input id="presetNameInput" class="plain-input" type="text" placeholder="Tokyo Canon R5" style="flex:1;">
+                <button id="btnSavePreset" class="btn btn-sm" type="button">Save</button>
+              </div>
+              <div id="presetList" class="preset-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h3 class="card-title">Manual Override &amp; Physics Check</h3>
+              <p class="card-subtitle">Edit individual fields and verify EV, lens range, ISO, and UTC sync.</p>
+            </div>
+
+            <div class="card-actions">
+              <button id="btnRegenerateMeta" class="btn btn-ghost btn-sm" type="button">Regenerate</button>
+              <button id="btnValidateMeta" class="btn btn-sm" type="button">Validate</button>
+              <label class="toggle-control">
+                <input id="manualOverrideToggle" type="checkbox">
+                <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                <span>Manual Override</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="manualOverrideBody" class="hidden">
+            <div id="manualOverrideAccordions" class="accordion-group"></div>
+          </div>
+
+          <div id="validatorList" class="validator-list"></div>
+        </div>
+
+        <div class="section-block">
+          <div id="injectProgressCard" class="progress-card hidden">
+            <div class="progress-top">
+              <span id="injectProgressStage" class="progress-stage">Initializing worker...</span>
+              <span id="injectProgressPct" class="progress-pct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="injectProgressFill" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="row-between">
+            <div class="row-inline">
+              <span id="injectProfileChip" class="badge badge-accent" style="text-transform:none;letter-spacing:0;font-size:11.5px;">iPhone 15 Pro Max</span>
+              <span id="injectSummaryNote" class="text-muted" style="font-size:12.5px;">Builds fresh 160×120 thumbnail, MakerNote, and sorted TIFF IFDs.</span>
+            </div>
+            <button id="btnRunInject" class="btn btn-primary" type="button" style="padding:10px 20px;">Inject Metadata &amp; Rebuild</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-preview" class="tab-panel" role="tabpanel" aria-labelledby="tab-preview">
+        <div class="grid-preview-top">
+          <div class="section-block" style="padding-top:0;border-top:none;">
+            <div class="compare-toolbar">
+              <div class="card-title-group">
+                <h2 class="card-title">Before / After Comparison</h2>
+                <p class="card-subtitle">Drag the divider to compare original pixels with rebuilt output.</p>
+              </div>
+              <span id="compareCropBadge" class="badge badge-original">1:1 pixels</span>
+            </div>
+
+            <div id="compareViewport" class="compare-viewport">
+              <div id="compareEmpty" class="empty-state" style="position:absolute;inset:0;z-index:2;">
+                <h3>No image loaded</h3>
+                <p>Upload a photo in Strip or click Load Demo to inspect before/after output.</p>
+              </div>
+
+              <div class="compare-layer compare-before">
+                <img id="compareBeforeImg" alt="Original image before stripping">
+              </div>
+              <div id="compareAfterLayer" class="compare-layer compare-after">
+                <img id="compareAfterImg" alt="Processed image after metadata injection">
+              </div>
+
+              <div id="compareHudLeft" class="compare-hud-badge compare-hud-left hidden">
+                <span style="color:#cf6363;font-weight:600;">BEFORE</span>
+                <span id="compareHudLeftLine">0 KB &middot; 0 tags</span>
+              </div>
+              <div id="compareHudRight" class="compare-hud-badge compare-hud-right hidden">
+                <span style="color:#5ab07e;font-weight:600;">AFTER</span>
+                <span id="compareHudRightLine">0 KB &middot; 0 tags</span>
+              </div>
+
+              <div id="compareDivider" class="compare-divider hidden">
+                <button id="compareHandle" class="compare-handle" type="button" aria-label="Before and after split slider handle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" role="slider">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 7 4 12 9 17"/><polyline points="15 7 20 12 15 17"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-block" style="padding-top:0;border-top:none;">
+            <div class="card-title-group">
+              <h3 class="card-title">IFD1 Thumbnail &amp; MakerNote</h3>
+              <p class="card-subtitle">Fresh 160×120 thumb and raw MakerNote header.</p>
+            </div>
+
+            <div class="thumb-preview-box">
+              <img id="thumbPreviewImg" alt="Generated 160x120 EXIF thumbnail">
+              <div style="display:flex;flex-direction:column;gap:4px;min-width:0;">
+                <span class="badge badge-injected">regenerated</span>
+                <div class="mono" style="font-size:12px;">160 × 120 JPEG</div>
+                <div id="thumbMetaText" class="text-muted" style="font-size:11.5px;">Awaiting injection</div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <div class="row-between">
+                <span class="telemetry-label">MakerNote Hex</span>
+                <span id="makerNoteBadge" class="badge badge-accent">MM &middot; 0 B</span>
+              </div>
+              <pre id="makerNoteHex" class="hex-box">0000  -- -- -- -- -- -- -- --  -- -- -- -- -- -- -- --  Awaiting build</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">Metadata Table</h2>
+              <p class="card-subtitle">Hover ? for field specs. Edit values inline or copy in one click.</p>
+            </div>
+            <div class="card-actions">
+              <button id="btnToggleAccordions" class="btn btn-ghost btn-sm" type="button">Expand All</button>
+            </div>
+          </div>
+
+          <div class="search-filter-bar">
+            <div class="search-wrap">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="metaSearchInput" class="plain-input" type="search" placeholder="Filter by tag, value, or category...">
+            </div>
+            <div id="metaFilterSeg" class="segmented" role="group" aria-label="Filter metadata status">
+              <button class="seg-btn is-active" type="button" data-filter="all">All</button>
+              <button class="seg-btn" type="button" data-filter="injected">Injected</button>
+              <button class="seg-btn" type="button" data-filter="stripped">Stripped</button>
+            </div>
+          </div>
+
+          <div id="previewMetaAccordions" class="accordion-group"></div>
+        </div>
+      </section>
+
+      <section id="panel-export" class="tab-panel" role="tabpanel" aria-labelledby="tab-export">
+        <div class="grid-export">
+          <div class="section-block" style="padding-top:0;border-top:none;">
+            <div class="card-title-group">
+              <h2 class="card-title">Export</h2>
+              <p class="card-subtitle">Download scrubbed and re-tagged output directly from memory.</p>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <span class="telemetry-label">Output Format</span>
+              <div id="exportFormatSeg" class="segmented format-seg" role="group" aria-label="Output image format">
+                <button class="seg-btn is-active" type="button" data-format="jpeg">JPEG</button>
+                <button class="seg-btn" type="button" data-format="png">PNG</button>
+                <button class="seg-btn" type="button" data-format="webp">WEBP</button>
+              </div>
+            </div>
+
+            <div id="qualityWrap" class="range-wrap">
+              <div class="range-header">
+                <span class="range-label">JPEG Quality</span>
+                <span id="qualityValueLabel" class="range-value">95%</span>
+              </div>
+              <input id="qualitySlider" class="styled-range" type="range" min="60" max="100" step="1" value="95">
+              <div class="row-between text-dim" style="font-size:11px;">
+                <span>60</span>
+                <span id="rebuildModeHint" class="mono">Binary Rebuild (Lossless)</span>
+                <span>100</span>
+              </div>
+            </div>
+
+            <div class="row-inline" style="align-items:flex-end;flex-wrap:nowrap;">
+              <div class="floating-field" style="flex:1;">
+                <input id="exportFilenameInput" class="floating-input is-mono" type="text" value="IMG_4821.jpg">
+                <label class="floating-label" for="exportFilenameInput">Filename</label>
+              </div>
+              <button id="btnRefreshFilename" class="btn btn-sm" type="button" title="Suggest new camera filename" aria-label="Suggest new filename">New Name</button>
+            </div>
+
+            <button id="btnDownloadExport" class="btn btn-export-glow" type="button" disabled>
+              <span id="downloadBtnText">Download Processed Image</span>
+            </button>
+
+            <div class="row-inline" style="gap:20px;">
+              <button id="btnCopyImage" class="btn btn-sm" type="button" disabled>Copy to Clipboard</button>
+              <button id="btnProcessAnother" class="btn btn-ghost btn-sm" type="button">Process Another</button>
+            </div>
+          </div>
+
+          <div class="section-block" style="padding-top:0;border-top:none;">
+            <div class="card-title-group">
+              <h3 class="card-title">Output Summary</h3>
+              <p class="card-subtitle">Estimated size and verification checks.</p>
+            </div>
+
+            <div class="summary-kv">
+              <div class="summary-row"><span class="summary-k">Target Profile</span><span id="sumDevice" class="summary-v">—</span></div>
+              <div class="summary-row"><span class="summary-k">Pipeline Mode</span><span id="sumPipeline" class="summary-v">—</span></div>
+              <div class="summary-row"><span class="summary-k">Estimated Size</span><span id="sumEstSize" class="summary-v">—</span></div>
+              <div class="summary-row"><span class="summary-k">Size Delta</span><span id="sumSizeDelta" class="summary-v">—</span></div>
+              <div class="summary-row"><span class="summary-k">Metadata Delta</span><span id="sumMetaDelta" class="summary-v">—</span></div>
+              <div class="summary-row"><span class="summary-k">TIFF Byte Order</span><span id="sumByteOrder" class="summary-v">—</span></div>
+              <div class="summary-row"><span class="summary-k">MakerNote Block</span><span id="sumMakerNote" class="summary-v">—</span></div>
+              <div class="summary-row"><span class="summary-k">Embedded Thumb</span><span id="sumThumb" class="summary-v">—</span></div>
+              <div class="summary-row"><span class="summary-k">Color Profile (ICC)</span><span id="sumIcc" class="summary-v">—</span></div>
+              <div class="summary-row"><span class="summary-k">Noise Ratio (C/E)</span><span id="sumNoiseRatio" class="summary-v">—</span></div>
+              <div class="summary-row"><span class="summary-k">Physics Check</span><span id="sumPhysics" class="summary-v">—</span></div>
+            </div>
+
+            <div id="batchExportWrap" class="hidden" style="display:flex;flex-direction:column;gap:10px;padding-top:14px;">
+              <div class="row-between">
+                <strong style="font-size:13px;">Batch Export Queue</strong>
+                <button id="btnDownloadZip" class="btn btn-primary btn-sm" type="button">Download All as ZIP</button>
+              </div>
+              <div id="batchExportList" class="batch-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="history-strip-section" aria-label="Recently processed images">
+      <div class="row-between">
+        <div class="row-inline">
+          <h3 style="font-size:13px;font-weight:600;">Recent History</h3>
+          <span id="historyCountBadge" class="badge badge-original">0 / 10</span>
+        </div>
+        <button id="btnClearHistory" class="btn btn-ghost btn-sm" type="button">Clear</button>
+      </div>
+      <div id="historyScroll" class="history-scroll"></div>
+    </section>
+  </div>
+
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <div class="footer-telemetry">
+        <div class="telemetry-group">
+          <div class="telemetry-item">
+            <span class="telemetry-label">Size</span>
+            <span id="footSizeDelta" class="telemetry-value">— → —</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-label">Metadata</span>
+            <span id="footMetaDelta" class="telemetry-value">0 → 0</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-label">Physics</span>
+            <span id="footPhysicsBadge" class="badge badge-original">idle</span>
+          </div>
+        </div>
+        <span class="badge badge-accent">v1.0.0</span>
+      </div>
+      <div class="footer-meta">
+        <span>All processing happens in your browser. Zero uploads. Zero tracking.</span>
+        <span class="mono">ExifForge</span>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/exif-engine.js"></script>
+  <script src="js/metadata-generator.js"></script>
+  <script src="js/photo-finish.js"></script>
+  <script src="js/zip-builder.js"></script>
+  <script src="js/map-renderer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

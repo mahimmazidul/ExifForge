@@ -1,0 +1,4 @@
+uploads/
+.cache/
+.DS_Store
+*.log
