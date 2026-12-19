@@ -388,6 +388,47 @@ export function randomSetup(): { profile: Partial<Profile>; sections: Sections }
   };
 }
 
+/* ---------- camera-style filenames ---------- */
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const randInt = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
+
+/** Mirrors the original suggestFilename(): each brand writes its own file naming convention. */
+export function suggestFilename(p: Profile): string {
+  const { device } = lensFor(p);
+  const dt = parseLocal(p.date) ?? (() => {
+    const d = new Date();
+    return { y: d.getFullYear(), mo: d.getMonth() + 1, d: d.getDate(), h: d.getHours(), mi: d.getMinutes(), s: d.getSeconds() };
+  })();
+  const compact = `${dt.y}${pad2(dt.mo)}${pad2(dt.d)}_${pad2(dt.h)}${pad2(dt.mi)}${pad2(dt.s)}`;
+  const rgb = device?.adobeRgb ? true : false;
+
+  switch (device?.naming) {
+    case "iphone":
+      return `IMG_${randInt(1000, 9999)}`;
+    case "canon":
+      return `${rgb ? "_MG_" : "IMG_"}${randInt(1000, 9999)}`;
+    case "sony":
+      return `DSC0${randInt(1000, 9999)}`;
+    case "nikon":
+      return `${rgb ? "_DSC" : "DSC_"}${randInt(1000, 9999)}`;
+    case "fuji":
+      return `DSCF${randInt(1000, 9999)}`;
+    case "leica":
+      return `L100${randInt(1000, 9999)}`;
+    case "panasonic":
+      return `P10${randInt(10000, 99999)}`;
+    case "om":
+      return `P${pad2(dt.mo)}${pad2(dt.d)}${randInt(1000, 9999)}`;
+    case "pixel":
+      return `PXL_${compact}${String(randInt(0, 999)).padStart(3, "0")}`;
+    case "galaxy":
+      return compact;
+    default:
+      return `IMG_${compact}`;
+  }
+}
+
 /* ---------- presets ---------- */
 
 export interface Preset {

@@ -8,8 +8,8 @@ import { StripPanel } from "@/components/StripPanel";
 import { Welcome } from "@/components/Welcome";
 import { Button, IconButton, IconMoon, IconPlus, IconSun, Kbd, Logo } from "@/components/ui";
 import { build, canGoLossless, type Target } from "@/lib/build";
-import { clearHistory, loadHistory, pushHistory, type HistoryEntry } from "@/lib/history";
-import { defaultSettings, toFields, type Settings } from "@/lib/profile";
+import { clearHistory, loadHistory, pushHistory, sessionBlobs, type HistoryEntry } from "@/lib/history";
+import { defaultSettings, suggestFilename, toFields, type Settings } from "@/lib/profile";
 import { makeSample } from "@/lib/sample";
 import { baseName, download, useBuild, useItems } from "@/lib/store";
 import { buildZip } from "@/lib/zip";
@@ -47,6 +47,18 @@ export default function App() {
 
   const active = items.find((i) => i.id === activeId) ?? items[0];
   const hasItems = items.length > 0;
+  const [roll, setRoll] = useState(0);
+
+  /**
+   * The suggested filename is memoised so it stays stable while you look at it;
+   * it only changes when the device, the date or the "New Name" button say so.
+   */
+  const suggested = useMemo(() => {
+    if (!active) return "";
+    const claimsCamera = settings.sections.device && !!settings.profile.deviceId;
+    return claimsCamera ? suggestFilename(settings.profile) : `${baseName(active.name)}-clean`;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.id, active?.name, settings.profile.deviceId, settings.profile.date, settings.sections.device, roll]);
 
   /* ---------- builds ---------- */
   const lossless = !!active?.src && canGoLossless(active.src);
@@ -154,8 +166,33 @@ export default function App() {
   };
 
   /* ---------- export ---------- */
-  const defaultName = (name: string) => `${baseName(name)}-clean`;
-  const nameFor = (id: string, name: string) => safe(names[id] ?? defaultName(name));
+  const nameFor = (id: string, name: string) => safe(names[id] ?? (id === active?.id ? suggested : `${baseName(name)}-clean`));
+
+  const rollName = () => {
+    if (active) {
+      setNames((n) => {
+        const c = { ...n };
+        delete c[active.id];
+        return c;
+      });
+    }
+    setRoll((r) => r + 1);
+  };
+
+  const openHistory = (h: HistoryEntry) => {
+    const blob = sessionBlobs.get(h.id);
+    if (blob) {
+      download(blob, `${h.name}.${h.ext}`);
+      notify(`Re-downloaded ${h.name}.${h.ext}`);
+      return;
+    }
+    if (h.setup) {
+      setSettings((s) => ({ ...s, profile: { ...s.profile, ...h.setup!.profile }, sections: h.setup!.sections }));
+      notify(`Loaded the setup that produced ${h.name}.${h.ext}.`);
+      return;
+    }
+    notify("That export is no longer available.");
+  };
 
   const doDownload = async (all: boolean) => {
     if (!active) return;
@@ -163,8 +200,11 @@ export default function App() {
       const r = built.result;
       if (!r) return;
       const file = `${nameFor(active.id, active.name)}.${r.ext}`;
-      download(new Blob([r.bytes as BlobPart], { type: r.mime }), file);
-      setHistory(pushHistory({ name: file.replace(/\.[^.]+$/, ""), ext: r.ext, bytes: r.bytes.length }));
+      const blob = new Blob([r.bytes as BlobPart], { type: r.mime });
+      download(blob, file);
+      const entry = pushHistory({ name: file.replace(/\.[^.]+$/, ""), ext: r.ext, bytes: r.bytes.length, setup: { profile: settings.profile, sections: settings.sections } });
+      sessionBlobs.set(entry[0].id, blob);
+      setHistory(entry);
       return;
     }
     const list = items.filter((i) => i.status === "ready" && i.src);
@@ -184,7 +224,9 @@ export default function App() {
       }
       const zip = buildZip(files);
       download(zip, "exifforge-batch.zip");
-      setHistory(pushHistory({ name: "exifforge-batch", ext: "zip", bytes: zip.size }));
+      const entry = pushHistory({ name: "exifforge-batch", ext: "zip", bytes: zip.size, setup: { profile: settings.profile, sections: settings.sections } });
+      sessionBlobs.set(entry[0].id, zip);
+      setHistory(entry);
       notify(`Saved ${files.length} clean photos.`);
     } catch (e) {
       notify(e instanceof Error ? e.message : "Export failed.");
@@ -260,7 +302,18 @@ export default function App() {
                       {step === "strip" && <StripPanel key={active.id} item={active} settings={settings} onKeepIcc={(v) => setSettings((s) => ({ ...s, keepIcc: v }))} stripped={stripped} onNext={() => go("rewrite")} onSkip={() => go("export")} />}
                       {step === "rewrite" && <RewritePanel settings={settings} setSettings={setSettings} notify={notify} onBack={() => go("strip")} onNext={() => go("export")} />}
                       {step === "export" && active.status === "ready" && (
-                        <ExportPanel items={items} active={active} settings={settings} setSettings={setSettings} built={built} name={names[active.id] ?? defaultName(active.name)} onName={(v) => setNames((n) => ({ ...n, [active.id]: v }))} progress={progress} history={history} onClearHistory={() => setHistory(clearHistory())} onBack={() => go("rewrite")} onDownload={doDownload} />
+                        <ExportPanel items={items} active={active} settings={settings} setSettings={setSettings} built={built} name={names[active.id] ?? suggested}
+                        onName={(v) => setNames((n) => ({ ...n, [active.id]: v }))}
+                        progress={progress}
+                        history={history}
+                        onClearHistory={() => setHistory(clearHistory())}
+                        onHistoryClick={openHistory}
+                        onRollName={rollName}
+                        canSuggest={settings.sections.device && !!settings.profile.deviceId}
+                        notify={notify}
+                        onBack={() => go("rewrite")}
+                        onDownload={doDownload}
+                      />
                       )}
                       {step === "export" && active.status !== "ready" && <p className="p-6 text-sm text-mute">{active.status === "error" ? active.error : "Reading the photo…"}</p>}
                     </motion.div>

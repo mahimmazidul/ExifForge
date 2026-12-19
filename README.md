@@ -31,7 +31,7 @@ The home screen gives you a quick, private start: choose a photo, drag one in, p
    * **Photo Finish pipeline** — balances grain between the centre and the edges, adds a soft vignette, re-encodes at Q92 and tags the file sRGB
    * **Forensic Resistance** — re-encodes at Q94, randomises the sub-second timestamps and nudges the frame by a pixel
 
-3. **Export** — read back from the actual output file, not from your settings. Keep the original format or convert to **JPEG**, **PNG** or **WebP**, pick a quality and filename, check the size, and download — or grab the whole batch as a ZIP. Your last ten exports are listed underneath with their size and age.
+3. **Export** — read back from the actual output file, not from your settings. Search the tags, click `?` on any row for what that field means, and click a value to copy it. Filenames are suggested in the chosen camera's own convention (`DSC01234`, `L1001234`, `PXL_20260502_061252123`, `IMG_1995`…) with a **New Name** button to roll another. Your last ten exports are listed underneath: click one to re-download it in this session, or to reload the setup that produced it. Keep the original format or convert to **JPEG**, **PNG** or **WebP**, pick a quality and filename, check the size, and download — or grab the whole batch as a ZIP.
 
 ## Supported formats
 

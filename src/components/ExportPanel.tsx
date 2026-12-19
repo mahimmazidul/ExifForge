@@ -1,13 +1,15 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { fmtBytes } from "@/lib/bytes";
 import { canGoLossless, type Target } from "@/lib/build";
 import { GROUP_ORDER, type Group, type Tag } from "@/lib/exif-read";
 import type { Settings } from "@/lib/profile";
 import type { BuildState, Item } from "@/lib/store";
-import { sinceLabel, type HistoryEntry } from "@/lib/history";
+import { sessionBlobs, sinceLabel, type HistoryEntry } from "@/lib/history";
+import { tooltipFor } from "@/lib/tooltips";
 import { cn } from "@/utils/cn";
 import { Kicker, PanelBody, PanelFooter } from "./panel";
-import { Button, Field, IconBack, IconCheck, IconDownload, IconInfo, IconWarn, Input, Segmented, Slider } from "./ui";
+import { Button, Field, IconBack, IconCheck, IconDownload, IconInfo, IconSearch, IconWarn, Input, Segmented, Slider } from "./ui";
+import { AnimatePresence, motion } from "motion/react";
 
 interface Props {
   items: Item[];
@@ -20,11 +22,17 @@ interface Props {
   progress: { done: number; total: number } | null;
   history: HistoryEntry[];
   onClearHistory: () => void;
+  onHistoryClick: (h: HistoryEntry) => void;
+  onRollName: () => void;
+  canSuggest: boolean;
+  notify: (m: string) => void;
   onBack: () => void;
   onDownload: (all: boolean) => void;
 }
 
-export function ExportPanel({ items, active, settings, setSettings, built, name, onName, progress, history, onClearHistory, onBack, onDownload }: Props) {
+export function ExportPanel({ items, active, settings, setSettings, built, name, onName, progress, history, onClearHistory, onHistoryClick, onRollName, canSuggest, notify, onBack, onDownload }: Props) {
+  const [query, setQuery] = useState("");
+  const [openTip, setOpenTip] = useState<string | null>(null);
   const src = active.src;
   const lossless = !!src && canGoLossless(src);
   const target: Target = settings.target === "original" && !lossless ? "jpeg" : settings.target;
@@ -37,6 +45,21 @@ export function ExportPanel({ items, active, settings, setSettings, built, name,
     for (const t of res?.report.tags ?? []) if (!t.soft) g.set(t.group, [...(g.get(t.group) ?? []), t]);
     return GROUP_ORDER.filter((k) => g.has(k)).map((k) => [k, g.get(k)!] as const);
   }, [res]);
+
+  const needle = query.trim().toLowerCase();
+  const shown = useMemo(() => {
+    if (!needle) return groups;
+    return groups.map(([g, tags]) => [g, tags.filter((t) => `${t.label} ${t.value}`.toLowerCase().includes(needle))] as const).filter(([, tags]) => tags.length > 0);
+  }, [groups, needle]);
+
+  const copyTag = async (t: Tag) => {
+    try {
+      await navigator.clipboard.writeText(t.value);
+      notify(`Copied ${t.label}`);
+    } catch {
+      notify("Clipboard permission denied by browser");
+    }
+  };
 
   const count = groups.reduce((n, [, t]) => n + t.length, 0);
   const ext = res?.ext ?? (target === "original" ? (src?.report.format === "jpeg" ? "jpg" : src?.report.format) : target === "jpeg" ? "jpg" : target);
@@ -51,7 +74,12 @@ export function ExportPanel({ items, active, settings, setSettings, built, name,
         <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">What the file will say.</h2>
         <p className="mt-2 text-[13px] leading-relaxed text-mute">Read back from the actual output, not from your settings.</p>
 
-        <div className={cn("mt-5 rounded-2xl border border-line bg-raised transition-opacity duration-300", built.busy && "opacity-60")}>
+        <div className="relative mt-5">
+          <IconSearch size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tags and values" className="h-9 pl-9 text-[13px]" />
+        </div>
+
+        <div className={cn("mt-2 rounded-2xl border border-line bg-raised transition-opacity duration-300", built.busy && "opacity-60")}>
           {!res ? (
             <div className="space-y-2.5 p-4">
               {[70, 50, 85].map((w, i) => (
@@ -69,19 +97,47 @@ export function ExportPanel({ items, active, settings, setSettings, built, name,
               </div>
             </div>
           ) : (
-            <div className="max-h-[280px] divide-y divide-line overflow-y-auto">
-              {groups.map(([g, tags]) => (
+            <div className="max-h-[300px] divide-y divide-line overflow-y-auto">
+              {shown.length === 0 && <div className="px-4 py-8 text-center text-[13px] text-mute">No tag matches “{query}”.</div>}
+              {shown.map(([g, tags]) => (
                 <div key={g} className="px-4 py-3">
                   <Kicker>{g}</Kicker>
-                  <div className="mt-1.5 space-y-0.5">
-                    {tags.map((t) => (
-                      <div key={t.id} className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)] gap-3 py-[3px] text-[13px]">
-                        <span className="truncate text-mute">{t.label}</span>
-                        <span className="truncate font-mono text-[12.5px]" title={t.value}>
-                          {t.value}
-                        </span>
-                      </div>
-                    ))}
+                  <div className="mt-1.5">
+                    {tags.map((t) => {
+                      const open = openTip === t.id;
+                      return (
+                        <div key={t.id} className="py-1">
+                          <div className="grid grid-cols-[16px_minmax(0,0.8fr)_minmax(0,1.25fr)] items-center gap-2 text-[13px]">
+                            <button
+                              type="button"
+                              aria-label={`What does ${t.label} mean?`}
+                              aria-expanded={open}
+                              onClick={() => setOpenTip(open ? null : t.id)}
+                              className={cn("flex h-4 w-4 items-center justify-center rounded-full border font-mono text-[9.5px] leading-none transition-colors duration-200", open ? "border-ink bg-ink text-on-ink" : "border-line-strong text-faint hover:border-ink hover:text-ink")}
+                            >
+                              ?
+                            </button>
+                            <span className="truncate text-mute">{t.label}</span>
+                            <button type="button" onClick={() => copyTag(t)} title="Click to copy" className="truncate rounded text-left font-mono text-[12.5px] transition-colors hover:text-ink">
+                              {t.value}
+                            </button>
+                          </div>
+                          <AnimatePresence initial={false}>
+                            {open && (
+                              <motion.p
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: "auto", opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                                className="overflow-hidden pl-[24px] text-[12.5px] leading-relaxed text-mute"
+                              >
+                                <span className="block pb-1 pt-1.5">{tooltipFor(t.label)}</span>
+                              </motion.p>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               ))}
@@ -124,10 +180,15 @@ export function ExportPanel({ items, active, settings, setSettings, built, name,
           </Field>
         )}
 
-        <Field label="File name" hint={batch ? "this photo" : undefined}>
-          <div className="relative">
-            <Input value={name} onChange={(e) => onName(e.target.value)} className="pr-14 font-mono text-[13px]" spellCheck={false} />
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[12px] text-faint">.{ext}</span>
+        <Field label="File name" hint={batch ? "this photo" : canSuggest ? "camera style" : undefined}>
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Input value={name} onChange={(e) => onName(e.target.value)} className="pr-14 font-mono text-[13px]" spellCheck={false} />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[12px] text-faint">.{ext}</span>
+            </div>
+            <Button variant="secondary" onClick={onRollName} disabled={!canSuggest} className="shrink-0 px-3" title="Suggest a new camera filename">
+              New Name
+            </Button>
           </div>
         </Field>
 
@@ -144,14 +205,21 @@ export function ExportPanel({ items, active, settings, setSettings, built, name,
             </Kicker>
             <ul className="mt-1.5 divide-y divide-line">
               {history.map((h) => (
-                <li key={h.id} className="flex items-center justify-between gap-3 py-2">
-                  <span className="min-w-0 truncate font-mono text-[12.5px]" title={`${h.name}.${h.ext}`}>
-                    {h.name}.{h.ext}
-                  </span>
-                  <span className="num flex shrink-0 items-center gap-3 font-mono text-[12px] text-faint">
-                    <span>{fmtBytes(h.bytes)}</span>
-                    <span>{sinceLabel(h.at)}</span>
-                  </span>
+                <li key={h.id}>
+                  <button
+                    type="button"
+                    onClick={() => onHistoryClick(h)}
+                    title={sessionBlobs.has(h.id) ? "Click to re-download" : "Click to load the setup that produced it"}
+                    className="flex w-full items-center justify-between gap-3 rounded-lg py-2 px-1 text-left transition-colors duration-200 hover:bg-ink/[0.05]"
+                  >
+                    <span className="min-w-0 truncate font-mono text-[12.5px]">
+                      {h.name}.{h.ext}
+                    </span>
+                    <span className="num flex shrink-0 items-center gap-3 font-mono text-[12px] text-faint">
+                      <span>{fmtBytes(h.bytes)}</span>
+                      <span>{sinceLabel(h.at)}</span>
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>

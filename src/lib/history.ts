@@ -1,10 +1,17 @@
+import type { Profile, Sections } from "./profile";
+
 export interface HistoryEntry {
   id: string;
   name: string;
   ext: string;
   bytes: number;
   at: number;
+  /** the setup that produced it, so an old row can be loaded again */
+  setup?: { profile: Profile; sections: Sections };
 }
+
+/** Files kept for this session only — a page reload cannot keep image bytes alive. */
+export const sessionBlobs = new Map<string, Blob>();
 
 const KEY = "exifforge.history.v1";
 const MAX = 10;

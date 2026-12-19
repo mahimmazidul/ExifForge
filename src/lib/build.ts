@@ -64,7 +64,7 @@ export async function build(src: Source, opt: BuildOptions): Promise<BuildResult
   let fields = opt.fields;
   if (fields && forensic && fields.local) {
     // Forensic Resistance randomises the sub-second part of the timestamps.
-    const subSec = String(Math.floor(Math.random() * 100)).padStart(2, "0");
+    const subSec = String(Math.floor(Math.random() * 980) + 10).padStart(3, "0");
     fields = { ...fields, extras: { ...(fields.extras ?? {}), subSec } };
   }
 

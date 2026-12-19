@@ -14,9 +14,15 @@ export interface Lens {
   crop?: number;
 }
 
+export type NamingKey = "iphone" | "canon" | "sony" | "nikon" | "fuji" | "leica" | "panasonic" | "om" | "pixel" | "galaxy" | "generic";
+
 export interface Device {
   id: string;
   name: string;
+  /** drives the camera-style export filename */
+  naming: NamingKey;
+  /** bodies whose files default to AdobeRGB get an underscore prefix */
+  adobeRgb?: boolean;
   make: string;
   model: string;
   kind: "phone" | "camera";
@@ -40,6 +46,7 @@ const fixed = (id: string, name: string, f: number, a: number, crop: number, mak
 export const DEVICES: Device[] = [
   {
     id: "iphone15pro",
+    naming: "iphone",
     name: "Apple iPhone 15 Pro",
     make: "Apple",
     model: "iPhone 15 Pro",
@@ -55,6 +62,7 @@ export const DEVICES: Device[] = [
   },
   {
     id: "iphone13",
+    naming: "iphone",
     name: "Apple iPhone 13",
     make: "Apple",
     model: "iPhone 13",
@@ -69,6 +77,7 @@ export const DEVICES: Device[] = [
   },
   {
     id: "s24u",
+    naming: "galaxy",
     name: "Samsung Galaxy S24 Ultra",
     make: "samsung",
     model: "SM-S928B",
@@ -84,6 +93,7 @@ export const DEVICES: Device[] = [
   },
   {
     id: "pixel8pro",
+    naming: "pixel",
     name: "Google Pixel 8 Pro",
     make: "Google",
     model: "Pixel 8 Pro",
@@ -99,6 +109,8 @@ export const DEVICES: Device[] = [
   },
   {
     id: "eosr6ii",
+    naming: "canon",
+    adobeRgb: true,
     name: "Canon EOS R6 Mark II",
     make: "Canon",
     model: "Canon EOS R6m2",
@@ -115,6 +127,8 @@ export const DEVICES: Device[] = [
   },
   {
     id: "z6ii",
+    naming: "nikon",
+    adobeRgb: true,
     name: "Nikon Z6 II",
     make: "NIKON CORPORATION",
     model: "NIKON Z 6_2",
@@ -130,6 +144,7 @@ export const DEVICES: Device[] = [
   },
   {
     id: "a7iv",
+    naming: "sony",
     name: "Sony α7 IV",
     make: "SONY",
     model: "ILCE-7M4",
@@ -146,6 +161,7 @@ export const DEVICES: Device[] = [
   },
   {
     id: "xt5",
+    naming: "fuji",
     name: "Fujifilm X-T5",
     make: "FUJIFILM",
     model: "X-T5",
@@ -161,6 +177,7 @@ export const DEVICES: Device[] = [
   },
   {
     id: "s5ii",
+    naming: "panasonic",
     name: "Panasonic Lumix S5 II",
     make: "Panasonic",
     model: "DC-S5M2",
@@ -175,6 +192,7 @@ export const DEVICES: Device[] = [
   },
   {
     id: "om1",
+    naming: "om",
     name: "OM System OM-1",
     make: "OM Digital Solutions",
     model: "OM-1",
@@ -189,6 +207,7 @@ export const DEVICES: Device[] = [
   },
   {
     id: "q3",
+    naming: "leica",
     name: "Leica Q3",
     make: "LEICA CAMERA AG",
     model: "LEICA Q3",
@@ -200,6 +219,7 @@ export const DEVICES: Device[] = [
   },
   {
     id: "grIII",
+    naming: "generic",
     name: "Ricoh GR III",
     make: "RICOH IMAGING COMPANY, LTD.",
     model: "RICOH GR III",
