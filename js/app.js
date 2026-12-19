@@ -641,6 +641,28 @@
     }
     $("stripResultsWrap").classList.remove("hidden");
     const a = item.analysis;
+    const stageImg = $("workflowStageImg");
+    stageImg.src = item.cleanPreviewUrl;
+    stageImg.alt = `Current photo: ${item.name}`;
+    $("workflowStageName").textContent = item.name;
+    $("workflowStageFormat").textContent = a.format.toUpperCase();
+    $("workflowStageDimensions").textContent = `${a.width || "?"} × ${a.height || "?"} px · original stays on this device`;
+    $("workflowStageSize").textContent = formatBytes(a.originalSize);
+    const stageQueue = $("workflowStageQueue");
+    if (state.items.length > 1) {
+      stageQueue.classList.remove("hidden");
+      stageQueue.innerHTML = state.items.map((it, idx) => `<button type="button" class="stage-queue-item ${idx === state.activeIndex ? "is-active" : ""}" data-stage-select="${idx}" aria-pressed="${idx === state.activeIndex}"><img src="${it.cleanPreviewUrl}" alt=""><span>${escapeHtml(it.name)}</span><small>${formatBytes(it.analysis.originalSize)}</small></button>`).join("");
+      stageQueue.querySelectorAll("[data-stage-select]").forEach((btn) => btn.addEventListener("click", () => {
+        state.activeIndex = Number(btn.dataset.stageSelect);
+        renderStripResults();
+        renderPreviewTab();
+        renderExportSummary();
+        updateFooterTelemetry();
+      }));
+    } else {
+      stageQueue.classList.add("hidden");
+      stageQueue.innerHTML = "";
+    }
     animateCounter($("statStrippedCount"), a.strippedEntries.length);
     $("statOrigSize").textContent = formatBytes(a.originalSize);
     $("statOrigFormat").textContent = `${a.format.toUpperCase()} · ${a.width || "?"}×${a.height || "?"}`;
@@ -693,7 +715,6 @@
     const files = Array.from(fileList || []);
     if (!files.length) return;
     $("intakeError").classList.add("hidden");
-    document.body.classList.add("has-photo");
 
     const allowed = state.batchMode ? files.slice(0, MAX_BATCH) : [files[0]];
     if (state.batchMode && files.length > MAX_BATCH) {
@@ -768,6 +789,7 @@
     $("stripSkeleton").classList.add("hidden");
 
     if (newItems.length) {
+      document.body.classList.add("has-photo");
       if (!state.batchMode) {
         revokeItemUrls(state.items);
         state.items = newItems;
@@ -1691,6 +1713,13 @@
 
   function resetAll() {
     document.body.classList.remove("has-photo");
+    $("workflowStageImg").removeAttribute("src");
+    $("workflowStageName").textContent = "No photo selected";
+    $("workflowStageFormat").textContent = "LOCAL";
+    $("workflowStageDimensions").textContent = "Your original stays on this device.";
+    $("workflowStageSize").textContent = "";
+    $("workflowStageQueue").innerHTML = "";
+    $("workflowStageQueue").classList.add("hidden");
     revokeItemUrls(state.items);
     state.items = [];
     state.activeIndex = 0;
@@ -1882,6 +1911,7 @@
     };
     $("btnDemoInline").addEventListener("click", (e) => { e.stopPropagation(); launchDemo(); });
     $("btnHeaderDemo").addEventListener("click", launchDemo);
+    $("btnHeaderAddPhotos").addEventListener("click", () => $("fileInput").click());
     $("btnSampleTry").addEventListener("click", launchDemo);
     $("btnSampleTryCaption").addEventListener("click", launchDemo);
     $("btnThemeToggle").addEventListener("click", () => {

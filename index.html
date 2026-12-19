@@ -51,10 +51,11 @@
 
       <div class="header-actions">
         <span id="forensicBadge" class="badge badge-original">standard</span>
+        <button id="btnHeaderAddPhotos" class="btn btn-ghost btn-sm" type="button"><span aria-hidden="true">＋</span> Add photos</button>
         <a class="header-link" href="#workflowSteps">How it works</a>
         <button id="btnThemeToggle" class="btn btn-ghost btn-sm" type="button" aria-label="Toggle dark and light theme">Dark mode</button>
         <button id="btnHeaderDemo" class="btn btn-ghost btn-sm" type="button">Try sample <span aria-hidden="true">↗</span></button>
-        <button id="btnHeaderReset" class="btn btn-ghost btn-sm" type="button">Reset</button>
+        <button id="btnHeaderReset" class="btn btn-ghost btn-sm" type="button">Start over</button>
       </div>
     </header>
 
@@ -70,29 +71,46 @@
       </div>
     </section>
 
-    <div class="nav-bar-wrap" id="workflowSteps">
-      <nav class="section-tabs" role="tablist" aria-label="ExifForge workflow sections">
-        <button id="tab-strip" class="tab-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-strip" data-tab="strip">
-          <span class="tab-step">01</span> Clean up
-        </button>
-        <button id="tab-inject" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-inject" data-tab="inject">
-          <span class="tab-step">02</span> Edit details
-        </button>
-        <button id="tab-preview" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-preview" data-tab="preview">
-          <span class="tab-step">03</span> Review
-        </button>
-        <button id="tab-export" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-export" data-tab="export">
-          <span class="tab-step">04</span> Download
-        </button>
-      </nav>
-
-      <div id="activeFilePill" class="active-file-pill">
-        <span class="badge badge-original">ready</span>
-        <strong>Ready when you are</strong>
-      </div>
-    </div>
-
     <main class="workspace-main">
+      <div class="nav-bar-wrap" id="workflowSteps">
+        <nav class="section-tabs" role="tablist" aria-label="ExifForge workflow sections">
+          <button id="tab-strip" class="tab-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-strip" data-tab="strip">
+            <span class="tab-step">01</span> Clean up
+          </button>
+          <button id="tab-inject" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-inject" data-tab="inject">
+            <span class="tab-step">02</span> Edit details
+          </button>
+          <button id="tab-preview" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-preview" data-tab="preview">
+            <span class="tab-step">03</span> Review
+          </button>
+          <button id="tab-export" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-export" data-tab="export">
+            <span class="tab-step">04</span> Download
+          </button>
+        </nav>
+
+        <div id="activeFilePill" class="active-file-pill">
+          <span class="badge badge-original">ready</span>
+          <strong>Ready when you are</strong>
+        </div>
+      </div>
+      <aside id="workflowStage" class="workflow-stage" aria-label="Current photo">
+        <div class="stage-topline">
+          <div class="stage-file-copy">
+            <span class="stage-kicker">CURRENT PHOTO</span>
+            <strong id="workflowStageName">No photo selected</strong>
+          </div>
+          <span id="workflowStageFormat" class="stage-format">LOCAL</span>
+        </div>
+        <div class="workflow-stage-image">
+          <img id="workflowStageImg" alt="Current photo being processed">
+          <span class="workflow-stage-index">ExifForge · local preview</span>
+        </div>
+        <div class="stage-underbar">
+          <span id="workflowStageDimensions">Your original stays on this device.</span>
+          <span id="workflowStageSize"></span>
+        </div>
+        <div id="workflowStageQueue" class="workflow-stage-queue"></div>
+      </aside>
       <section id="panel-strip" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-strip">
         <div class="section-block">
           <div class="mode-switch-row">
