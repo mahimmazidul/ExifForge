@@ -166,7 +166,9 @@ export default function App() {
   };
 
   /* ---------- export ---------- */
-  const nameFor = (id: string, name: string) => safe(names[id] ?? (id === active?.id ? suggested : `${baseName(name)}-clean`));
+  const cameraStyle = settings.sections.device && !!settings.profile.deviceId;
+  // Every photo in a batch gets the camera's own naming convention, not just the one on screen.
+  const nameFor = (id: string, name: string) => safe(names[id] ?? (id === active?.id ? suggested : cameraStyle ? suggestFilename(settings.profile) : `${baseName(name)}-clean`));
 
   const rollName = () => {
     if (active) {
