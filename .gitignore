@@ -1,4 +1,6 @@
-uploads/
-.cache/
+node_modules
+dist
+uploads
+.cache
 .DS_Store
 *.log
