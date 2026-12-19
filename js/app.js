@@ -57,67 +57,27 @@
   function createWorkerClient() {
     let worker = null;
     let seq = 0;
-    let ready = false;
-    let pingTimer = null;
     const pending = new Map();
-    const queue = [];
     const canSpawn = location.protocol === "http:" || location.protocol === "https:";
-
-    function runQueuedFallback() {
-      const queued = queue.splice(0, queue.length);
-      queued.forEach((q) => runFallback(q.msg).then(q.resolve, q.reject));
-    }
-
-    function degradeToFallback() {
-      if (pingTimer) { clearTimeout(pingTimer); pingTimer = null; }
-      if (worker) {
-        try { worker.terminate(); } catch (e) {}
-        worker = null;
-      }
-      ready = true;
-      runQueuedFallback();
-      const posted = Array.from(pending.values());
-      pending.clear();
-      posted.forEach((entry) => entry.reject(new Error("Worker unavailable")));
-    }
-
-    function postToWorker(q) {
-      try {
-        const id = ++seq;
-        pending.set(id, { resolve: q.resolve, reject: q.reject });
-        worker.postMessage({ ...q.msg, id }, q.transferables || []);
-      } catch (e) {
-        runFallback(q.msg).then(q.resolve, q.reject);
-      }
-    }
-
     if (canSpawn && typeof Worker !== "undefined") {
       try {
         worker = new Worker("js/worker.js");
         worker.onmessage = (ev) => {
           const msg = ev.data || {};
-          if (msg.type === "pong") {
-            ready = true;
-            if (pingTimer) { clearTimeout(pingTimer); pingTimer = null; }
-            const queued = queue.splice(0, queue.length);
-            queued.forEach((q) => postToWorker(q));
-            return;
-          }
           const entry = pending.get(msg.id);
           if (!entry) return;
           pending.delete(msg.id);
           if (msg.ok) entry.resolve(msg.result);
           else entry.reject(new Error(msg.error || "Worker error"));
         };
-        worker.onerror = () => degradeToFallback();
-        pingTimer = setTimeout(() => degradeToFallback(), 1200);
-        worker.postMessage({ type: "ping" });
+        worker.onerror = () => {
+          pending.forEach((entry) => entry.reject(new Error("Worker crashed")));
+          pending.clear();
+          worker = null;
+        };
       } catch (e) {
         worker = null;
-        ready = true;
       }
-    } else {
-      ready = true;
     }
 
     function runFallback(msg) {
@@ -182,14 +142,11 @@
 
     return {
       call(msg, transferables) {
+        if (!worker) return runFallback(msg);
         return new Promise((resolve, reject) => {
-          if (!worker) {
-            runFallback(msg).then(resolve, reject);
-          } else if (ready) {
-            postToWorker({ msg, transferables, resolve, reject });
-          } else {
-            queue.push({ msg, transferables, resolve, reject });
-          }
+          const id = ++seq;
+          pending.set(id, { resolve, reject });
+          worker.postMessage({ ...msg, id }, transferables || []);
         });
       }
     };
@@ -894,11 +851,12 @@
     $("injectProgressFill").style.width = `${Math.min(100, Math.max(0, pct))}%`;
   }
 
-  async function runInjectionPipeline() {
+  async function runInjectionPipeline(opts) {
+    const stayOnTab = Boolean(opts && opts.stayOnTab);
     if (!state.items.length) {
-      showToast("Upload a photo or click Try Demo Photo first", "warning");
+      showToast("Upload a photo or click Load Demo first", "warning");
       switchTab("strip");
-      return;
+      return false;
     }
     if (!state.currentMeta) regenerateMeta(true);
 
@@ -1030,6 +988,10 @@
       renderExportSummary();
       renderBatchLists();
       updateFooterTelemetry();
+      if (stayOnTab) {
+        $("injectProgressCard").classList.add("hidden");
+        return true;
+      }
       showToast(
         state.validation && !state.validation.allPass
           ? `Injected ${dev.displayName} metadata with ${state.validation.warningCount} physics warning(s)`
@@ -1040,9 +1002,11 @@
         $("injectProgressCard").classList.add("hidden");
         switchTab("preview");
       }, 420);
+      return true;
     } catch (err) {
       showToast(err.message || "Injection failed", "error");
       $("injectProgressCard").classList.add("hidden");
+      return false;
     } finally {
       btn.disabled = false;
     }
@@ -1669,6 +1633,16 @@
   }
 
   async function buildAndDownloadZip() {
+    if (!state.items.length) {
+      showToast("Upload photos first before downloading ZIP", "warning");
+      return;
+    }
+    const needsRebuild = state.items.some((it) => it.stale || !it.outputBlob);
+    if (needsRebuild) {
+      showToast("Rebuilding output for current export settings...", "success");
+      const ok = await runInjectionPipeline({ stayOnTab: true });
+      if (!ok) return;
+    }
     const readyItems = state.items.filter((it) => it.outputBlob);
     if (!readyItems.length) {
       showToast("Inject metadata first before downloading ZIP", "warning");
@@ -1686,7 +1660,18 @@
 
   async function copyOutputImageToClipboard() {
     const item = getActiveItem();
-    if (!item || !item.outputUrl) return;
+    if (!item) {
+      showToast("Load and process an image first", "warning");
+      return;
+    }
+    const copyBtn = $("btnCopyImage");
+    if (item.stale || !item.outputBlob) {
+      if (copyBtn) { copyBtn.disabled = true; copyBtn.textContent = "Rebuilding..."; }
+      const ok = await runInjectionPipeline({ stayOnTab: true });
+      if (copyBtn) { copyBtn.disabled = false; copyBtn.textContent = "Copy to Clipboard"; }
+      if (!ok) return;
+    }
+    if (!item.outputUrl) return;
     try {
       const imgObj = await decodeImageElement(item.outputBlob);
       const canvas = document.createElement("canvas");
@@ -1714,6 +1699,10 @@
     $("btnClearRef").classList.add("hidden");
     $("intakeError").classList.add("hidden");
     $("fileInput").value = "";
+    const ratioEl = $("finishRatioText");
+    if (ratioEl) ratioEl.textContent = "Center/Edge ratio: pending analysis";
+    const fnEl = $("exportFilenameInput");
+    if (fnEl) fnEl.value = "";
     renderStripResults();
     renderPreviewTab();
     renderExportSummary();
@@ -1886,7 +1875,7 @@
     const dz = $("dropzone");
     const fi = $("fileInput");
     dz.addEventListener("click", (e) => {
-      if (e.target.closest("#btnDemoInline")) return;
+      if (e.target.closest("#btnDemoInline, #btnSelectFile")) return;
       fi.click();
     });
     dz.addEventListener("keydown", (e) => {
@@ -2096,7 +2085,7 @@
       );
     });
 
-    $("btnRunInject").addEventListener("click", runInjectionPipeline);
+    $("btnRunInject").addEventListener("click", () => { runInjectionPipeline(); });
 
     $("metaSearchInput").addEventListener("input", (e) => {
       state.metaSearch = e.target.value;
@@ -2142,18 +2131,34 @@
     });
 
     $("btnRefreshFilename").addEventListener("click", () => {
+      if (!state.currentMeta) regenerateMeta(false);
       state.exportFilename = Gen.suggestFilename(getSelectedDevice(), state.exportFormat, state.currentMeta.DateTimeOriginal, state.currentMeta.ColorSpace);
       $("exportFilenameInput").value = state.exportFilename;
     });
 
-    $("btnDownloadExport").addEventListener("click", () => {
+    $("btnDownloadExport").addEventListener("click", async () => {
       if (state.items.length > 1) {
         buildAndDownloadZip();
         return;
       }
       const item = getActiveItem();
-      if (!item || !item.outputBlob) return;
-      const fn = normalizeFilename($("exportFilenameInput").value, item.outputFormat || state.exportFormat);
+      if (!item) {
+        showToast("Load a photo or click Load Demo first", "warning");
+        switchTab("strip");
+        return;
+      }
+      const dlBtn = $("btnDownloadExport");
+      const dlText = $("downloadBtnText");
+      if (item.stale || !item.outputBlob || item.outputFormat !== state.exportFormat) {
+        const prev = dlText ? dlText.textContent : "";
+        dlBtn.disabled = true;
+        if (dlText) dlText.textContent = "Rebuilding output...";
+        const ok = await runInjectionPipeline({ stayOnTab: true });
+        dlBtn.disabled = false;
+        if (dlText) dlText.textContent = prev || "Download Processed Image";
+        if (!ok) return;
+      }
+      const fn = normalizeFilename($("exportFilenameInput").value || item.outputFilename, item.outputFormat || state.exportFormat);
       triggerDownload(item.outputBlob, fn);
       showToast(`Downloaded ${fn}`, "success");
     });
@@ -2180,7 +2185,7 @@
     const btn = $("btnThemeToggle");
     if (btn) btn.textContent = resolved === "light" ? "Dark" : "Light";
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", resolved === "light" ? "#fafaf8" : "#111214");
+    if (meta) meta.setAttribute("content", resolved === "light" ? "#f9f8f4" : "#101112");
     try {
       localStorage.setItem(THEME_KEY, resolved);
     } catch (e) {}

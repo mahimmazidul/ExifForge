@@ -6,7 +6,7 @@ Clean, inspect, and rewrite photo EXIF metadata right in your browser. Everythin
 
 Photos carry a lot of hidden info: the camera model, lens settings, editing software tags, thumbnails, and exact GPS coordinates. ExifForge strips all of that out cleanly, lets you pick realistic camera and location metadata (or clone it from another photo you own), and rebuilds the file directly in memory.
 
-It works in both **Dark** and **Light** modes (toggle right from the top bar, remembers your choice automatically).
+It works in both **Dark** and **Light** modes (toggle right from the top bar — remembers your choice automatically) and ships with self-hosted **Instrument Serif**, **DM Sans**, and **JetBrains Mono** fonts so the app stays completely offline with zero third-party requests.
 
 ## How to use it
 
@@ -58,8 +58,8 @@ Double-click `index.html`. If your browser restricts Web Workers on `file://`, E
 ## Project layout
 
 - `index.html` — Page structure and the four workflow tabs
-- `css/fonts.css` — Inter and JetBrains Mono embedded as base64 data URIs (no font CDN requests)
-- `css/` — Embedded Inter + JetBrains Mono web fonts (data URIs), theme tokens (dark + light modes), layout, and flat boxless styling
+- `assets/fonts/` — Self-hosted `Instrument Serif`, `DM Sans`, and `JetBrains Mono` `.woff2` fonts with SIL OFL licenses
+- `css/` — Theme tokens (dark + light modes), layout, and flat boxless styling
 - `js/data.js` — Cameras, lenses, city presets, tooltips, and software marker patterns
 - `js/exif-engine.js` — Binary reader, stripper, TIFF/EXIF/GPS/MakerNote writer, and ICC injector
 - `js/metadata-generator.js` — Realistic exposure, timestamp, serial number, and validation logic
@@ -71,6 +71,4 @@ Double-click `index.html`. If your browser restricts Web Workers on `file://`, E
 
 ## Privacy
 
-Nothing is uploaded anywhere. There are no external fonts, scripts, APIs, or analytics — the Inter and JetBrains Mono typefaces (both SIL Open Font Licensed) are embedded in the CSS as data URIs, so the app renders identically with no network at all. Only your theme preference, saved presets, and history metadata stay in browser `localStorage` — actual image bytes stay in memory until you download or close the tab.
-
-If a browser blocks Web Workers (some sandboxed previews do), ExifForge detects it within about a second and quietly falls back to main-thread processing, so every button keeps working either way.
+Nothing is uploaded anywhere. There are no external fonts, scripts, APIs, or analytics. Only your theme preference, saved presets, and history metadata stay in browser `localStorage` — actual image bytes stay in memory until you download or close the tab.

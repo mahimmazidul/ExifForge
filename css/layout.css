@@ -13,7 +13,6 @@ html {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: "tnum" 1, "zero" 1;
 }
 
 body {
@@ -72,16 +71,19 @@ body {
 }
 
 .brand-title {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 31px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 
 .brand-tagline {
   font-size: 12.5px;
-  letter-spacing: 0.005em;
   color: var(--ink-muted);
+  letter-spacing: 0.005em;
 }
 
 .header-actions {
@@ -121,9 +123,8 @@ body {
   background: transparent;
   color: var(--ink-muted);
   font-family: var(--font-sans);
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
   outline: none;
   margin-bottom: -1px;
@@ -305,9 +306,9 @@ body {
 .telemetry-label {
   color: var(--ink-dim);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .telemetry-value {

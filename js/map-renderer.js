@@ -68,15 +68,15 @@
       const light = typeof document !== "undefined" && document.documentElement.dataset.theme === "light";
       if (light) {
         return {
-          ocean: "#efeee9",
-          grid: "#e2e0d9",
-          land: "#d9d7cf",
-          coast: "#b9b6ac",
-          city: "#8f8d84",
-          crosshair: "#b69870",
-          accent: "#9c6216",
-          pinRing: "#fafaf8",
-          label: "#18191b"
+          ocean: "#eeece5",
+          grid: "#e0ddd4",
+          land: "#d7d4ca",
+          coast: "#b7b3a7",
+          city: "#8d8a81",
+          crosshair: "#b39268",
+          accent: "#945b12",
+          pinRing: "#f9f8f4",
+          label: "#191816"
         };
       }
       return {
@@ -86,9 +86,9 @@
         coast: "#363840",
         city: "#52545c",
         crosshair: "#4d4030",
-        accent: "#d49b4b",
-        pinRing: "#111214",
-        label: "#e8e7e3"
+        accent: "#cfa055",
+        pinRing: "#101112",
+        label: "#eae8e2"
       };
     }
 
@@ -179,7 +179,7 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      ctx.font = "600 11px 'JetBrains Mono', monospace";
+      ctx.font = "500 11px monospace";
       ctx.fillStyle = pal.label;
       const labelText = state.label || `${state.lat.toFixed(2)}, ${state.lon.toFixed(2)}`;
       const tx = pin.x + 10 + ctx.measureText(labelText).width > w ? pin.x - 10 - ctx.measureText(labelText).width : pin.x + 10;
