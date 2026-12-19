@@ -10,10 +10,10 @@ It works in both **Dark** and **Light** modes (toggle right from the top bar —
 
 ## How to use it
 
-You move left-to-right across four simple tabs:
+The home screen gives you a quick, private start: choose a photo, drag one in, or try the built-in lake sample. You can also paste an image from your clipboard or press **O** to open the file picker. Your original stays untouched; ExifForge works on a fresh copy. From there, move left-to-right through four steps:
 
-1. **Strip** — Drop in a photo (or up to 20 at once in Batch Mode). ExifForge immediately removes EXIF, GPS, XMP, IPTC, ICC profiles, Photoshop blocks, comments, and embedded thumbnails, then shows you exactly what was cleared. Not sure what to test? Click **Load Demo** to generate a sample JPEG loaded with fake tags.
-2. **Inject** — Pick a camera or phone profile (23 built-in models with 52 matched lenses), choose a city or click anywhere on the offline map to drop a GPS pin, and tweak individual tags if you want. You can also turn on:
+1. **Clean up** — ExifForge immediately removes EXIF, GPS, XMP, IPTC, ICC profiles, Photoshop blocks, comments, and embedded thumbnails, then shows you exactly what was cleared. The sample photo includes clearly fake test metadata so you can explore the cleanup safely. Batch Mode handles up to 20 photos at once.
+2. **Edit details** — Pick a camera or phone profile (23 built-in models with 52 matched lenses), choose a city or click anywhere on the offline map to drop a GPS pin, and tweak individual tags if you want. You can also turn on:
    - **Photo Finish Pipeline** — Balances center vs. edge sensor noise, adds a subtle radial vignette, normalizes JPEG compression at Q92, and embeds a standard sRGB color profile.
    - **Forensic Resistance** — Recompresses JPEG at Q94, strips the JFIF header, randomizes sub-second timestamps, and applies a ±1px crop.
    - **Reference Photo** — Drop in a real photo to copy its camera, lens, exposure, and location settings.
@@ -58,8 +58,8 @@ Double-click `index.html`. If your browser restricts Web Workers on `file://`, E
 ## Project layout
 
 - `index.html` — Page structure and the four workflow tabs
-- `assets/fonts/` — Self-hosted `Instrument Serif`, `DM Sans`, and `JetBrains Mono` `.woff2` fonts with SIL OFL licenses
-- `css/` — Theme tokens (dark + light modes), layout, and flat boxless styling
+- `assets/` — Self-hosted fonts with SIL OFL licenses, the favicon, and the local lake sample photo
+- `css/` — Theme tokens (dark + light modes), layout, and the welcome-screen styling
 - `js/data.js` — Cameras, lenses, city presets, tooltips, and software marker patterns
 - `js/exif-engine.js` — Binary reader, stripper, TIFF/EXIF/GPS/MakerNote writer, and ICC injector
 - `js/metadata-generator.js` — Realistic exposure, timestamp, serial number, and validation logic

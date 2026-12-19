@@ -267,6 +267,7 @@
 
   function switchTab(tabName) {
     state.activeTab = tabName;
+    document.body.dataset.activeTab = tabName;
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       const active = btn.dataset.tab === tabName;
       btn.classList.toggle("is-active", active);
@@ -408,7 +409,7 @@
     const item = getActiveItem();
     const pill = $("activeFilePill");
     if (!item) {
-      pill.innerHTML = '<span class="badge badge-original">No Image</span><strong>Drop a photo to begin</strong>';
+      pill.innerHTML = '<span class="badge badge-original">Ready</span><strong>Ready when you are</strong>';
       $("footSizeDelta").textContent = "— → —";
       $("footMetaDelta").textContent = "0 → 0";
     } else {
@@ -692,6 +693,7 @@
     const files = Array.from(fileList || []);
     if (!files.length) return;
     $("intakeError").classList.add("hidden");
+    document.body.classList.add("has-photo");
 
     const allowed = state.batchMode ? files.slice(0, MAX_BATCH) : [files[0]];
     if (state.batchMode && files.length > MAX_BATCH) {
@@ -1688,6 +1690,7 @@
   }
 
   function resetAll() {
+    document.body.classList.remove("has-photo");
     revokeItemUrls(state.items);
     state.items = [];
     state.activeIndex = 0;
@@ -1712,80 +1715,13 @@
   }
 
   async function createDemoPhotoFile() {
+    const sampleImage = document.querySelector(".sample-image-button img");
+    await sampleImage.decode();
     const canvas = document.createElement("canvas");
     canvas.width = 1280;
-    canvas.height = 853;
+    canvas.height = 674;
     const ctx = canvas.getContext("2d");
-
-    const skyBands = [
-      [0, 140, "#151a22"],
-      [140, 120, "#1d232d"],
-      [260, 110, "#29303b"],
-      [370, 95, "#3d414a"],
-      [465, 95, "#6b5a4e"]
-    ];
-    skyBands.forEach(([y, h, c]) => {
-      ctx.fillStyle = c;
-      ctx.fillRect(0, y, 1280, h);
-    });
-
-    for (let i = 0; i < 80; i++) {
-      const x = (i * 197) % 1280;
-      const y = (i * 113) % 300;
-      const r = (i % 4 === 0) ? 1.5 : 0.9;
-      ctx.fillStyle = `rgba(232,231,227,${0.25 + (i % 4) * 0.14})`;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.fillStyle = "#d49b4b";
-    ctx.beginPath();
-    ctx.arc(840, 448, 38, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#26282e";
-    ctx.beginPath();
-    ctx.moveTo(0, 560);
-    ctx.lineTo(180, 410);
-    ctx.lineTo(390, 495);
-    ctx.lineTo(640, 320);
-    ctx.lineTo(880, 460);
-    ctx.lineTo(1090, 360);
-    ctx.lineTo(1280, 470);
-    ctx.lineTo(1280, 560);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#16181c";
-    ctx.beginPath();
-    ctx.moveTo(0, 560);
-    ctx.lineTo(290, 430);
-    ctx.lineTo(520, 520);
-    ctx.lineTo(790, 415);
-    ctx.lineTo(1040, 515);
-    ctx.lineTo(1280, 445);
-    ctx.lineTo(1280, 560);
-    ctx.closePath();
-    ctx.fill();
-
-    const waterBands = [
-      [560, 72, "#2f2c2b"],
-      [632, 74, "#202226"],
-      [706, 74, "#17181c"],
-      [780, 73, "#101114"]
-    ];
-    waterBands.forEach(([y, h, c]) => {
-      ctx.fillStyle = c;
-      ctx.fillRect(0, y, 1280, h);
-    });
-
-    for (let i = 0; i < 36; i++) {
-      ctx.fillStyle = `rgba(212,155,75,${0.08 + (i % 3) * 0.05})`;
-      const rw = 50 + (i * 27) % 180;
-      const rx = 840 - rw / 2 + Math.sin(i) * 28;
-      ctx.fillRect(rx, 572 + i * 6.8, rw, 2.0);
-    }
+    ctx.drawImage(sampleImage, 0, 0, canvas.width, canvas.height);
 
     const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.92));
     const baseBytes = Engine.stripJpegBytes(new Uint8Array(await blob.arrayBuffer()));
@@ -1822,7 +1758,7 @@
     const com = makeSeg(0xfe, new TextEncoder().encode("parameters: twilight alpine lake, Steps: 32, CFG scale: 7.0, Sampler: DPM++ 2M, Stable Diffusion XL, negative prompt: watermark"));
 
     const finalBytes = Engine.concatBytes([baseBytes.subarray(0, 2), jfif, exif, xmp, icc, app13, com, baseBytes.subarray(2)]);
-    return new File([finalBytes], "midjourney_alpine_raw_export.jpg", { type: "image/jpeg" });
+    return new File([finalBytes], "lake_reflections_sample.jpg", { type: "image/jpeg" });
   }
 
   async function handleReferencePhoto(file) {
@@ -1892,6 +1828,32 @@
       handleFiles(fi.files);
       fi.value = "";
     });
+    document.addEventListener("paste", (e) => {
+      const target = e.target;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      const clipboard = e.clipboardData;
+      if (!clipboard) return;
+      const files = Array.from(clipboard.files || []);
+      if (!files.length && clipboard.items) {
+        for (const item of clipboard.items) {
+          if (item.kind === "file") {
+            const file = item.getAsFile();
+            if (file) files.push(file);
+          }
+        }
+      }
+      if (files.length) {
+        e.preventDefault();
+        handleFiles(files);
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      const target = e.target;
+      if (e.key.toLowerCase() !== "o" || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      e.preventDefault();
+      fi.click();
+    });
     ["dragenter", "dragover"].forEach((ev) => {
       dz.addEventListener(ev, (e) => {
         e.preventDefault();
@@ -1920,6 +1882,8 @@
     };
     $("btnDemoInline").addEventListener("click", (e) => { e.stopPropagation(); launchDemo(); });
     $("btnHeaderDemo").addEventListener("click", launchDemo);
+    $("btnSampleTry").addEventListener("click", launchDemo);
+    $("btnSampleTryCaption").addEventListener("click", launchDemo);
     $("btnThemeToggle").addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
       applyTheme(next);
@@ -2183,7 +2147,7 @@
     const resolved = theme === "light" ? "light" : "dark";
     document.documentElement.dataset.theme = resolved;
     const btn = $("btnThemeToggle");
-    if (btn) btn.textContent = resolved === "light" ? "Dark" : "Light";
+    if (btn) btn.textContent = resolved === "light" ? "Dark mode" : "Light mode";
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", resolved === "light" ? "#f9f8f4" : "#101112");
     try {

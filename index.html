@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/welcome.css">
 </head>
 <body>
   <div class="app-shell">
@@ -48,31 +49,44 @@
 
       <div class="header-actions">
         <span id="forensicBadge" class="badge badge-original">standard</span>
-        <button id="btnThemeToggle" class="btn btn-ghost btn-sm" type="button" aria-label="Toggle dark and light theme">Light</button>
-        <button id="btnHeaderDemo" class="btn btn-sm" type="button">Load Demo</button>
+        <a class="header-link" href="#workflowSteps">How it works</a>
+        <button id="btnThemeToggle" class="btn btn-ghost btn-sm" type="button" aria-label="Toggle dark and light theme">Dark mode</button>
+        <button id="btnHeaderDemo" class="btn btn-ghost btn-sm" type="button">Try sample <span aria-hidden="true">↗</span></button>
         <button id="btnHeaderReset" class="btn btn-ghost btn-sm" type="button">Reset</button>
       </div>
     </header>
 
-    <div class="nav-bar-wrap">
+    <section class="welcome-hero" aria-labelledby="welcomeTitle">
+      <div class="welcome-copy">
+        <p class="eyebrow">A little privacy. A little peace of mind.</p>
+        <h2 id="welcomeTitle">Your photo.<br><em>A fresh start.</em></h2>
+      </div>
+      <div class="welcome-note">
+        <p class="welcome-lead">Keep the moment. Leave the extra details behind.</p>
+        <p>Remove hidden location and camera data, or edit the details you want to share.</p>
+        <p class="welcome-assurance"><span aria-hidden="true">◉</span> Only on your device. Always in your control.</p>
+      </div>
+    </section>
+
+    <div class="nav-bar-wrap" id="workflowSteps">
       <nav class="section-tabs" role="tablist" aria-label="ExifForge workflow sections">
         <button id="tab-strip" class="tab-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-strip" data-tab="strip">
-          <span class="tab-step">01</span> Strip
+          <span class="tab-step">01</span> Clean up
         </button>
         <button id="tab-inject" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-inject" data-tab="inject">
-          <span class="tab-step">02</span> Inject
+          <span class="tab-step">02</span> Edit details
         </button>
         <button id="tab-preview" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-preview" data-tab="preview">
-          <span class="tab-step">03</span> Preview
+          <span class="tab-step">03</span> Review
         </button>
         <button id="tab-export" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-export" data-tab="export">
-          <span class="tab-step">04</span> Export
+          <span class="tab-step">04</span> Download
         </button>
       </nav>
 
       <div id="activeFilePill" class="active-file-pill">
-        <span class="badge badge-original">no image</span>
-        <strong>drop a file to begin</strong>
+        <span class="badge badge-original">ready</span>
+        <strong>Ready when you are</strong>
       </div>
     </div>
 
@@ -81,8 +95,8 @@
         <div class="section-block">
           <div class="mode-switch-row">
             <div class="card-title-group">
-              <h2 class="card-title">Image Intake &amp; Auto-Stripper</h2>
-              <p class="card-subtitle">Removes EXIF, GPS, XMP, IPTC, ICC, Photoshop IRB, COM markers, thumbnails, and software traces on load.</p>
+              <h2 class="card-title">Start with a photo</h2>
+              <p class="card-subtitle">Your original stays untouched. We’ll make you a fresh copy.</p>
             </div>
 
             <label class="toggle-control">
@@ -92,15 +106,31 @@
             </label>
           </div>
 
+          <div class="welcome-grid">
+          <div class="welcome-upload">
           <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload image files by clicking or dragging and dropping">
             <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
-            <div class="dropzone-title">Drop an image here, or choose a file</div>
-            <p class="dropzone-desc">Parsed and rebuilt locally in a Web Worker. No uploads, no network requests.</p>
-            <div class="dropzone-meta">JPEG &middot; PNG &middot; WEBP &middot; HEIC</div>
-            <div class="dropzone-actions">
-              <button id="btnSelectFile" class="btn btn-primary" type="button">Select Photo</button>
-              <button id="btnDemoInline" class="btn btn-ghost" type="button">Generate sample JPEG with dirty tags</button>
+            <div class="upload-symbol" aria-hidden="true">
+              <svg viewBox="0 0 28 28" width="26" height="26" fill="none"><path d="M14 19V5m0 0L8.5 10.5M14 5l5.5 5.5M5 17v6h18v-6" stroke="currentColor" stroke-width="1.35" stroke-linecap="square"/></svg>
             </div>
+            <div class="dropzone-title">Drop your photo here</div>
+            <p class="dropzone-desc">or choose one from your device.</p>
+            <div class="dropzone-meta">JPEG · PNG · WebP · HEIC &nbsp; · &nbsp; You can paste an image too.</div>
+            <div class="dropzone-actions">
+              <button id="btnSelectFile" class="btn btn-primary" type="button">Choose a photo <span aria-hidden="true">→</span></button>
+              <span class="upload-or">or press <kbd>O</kbd></span>
+              <button id="btnDemoInline" class="btn btn-ghost" type="button">Generate sample JPEG</button>
+            </div>
+          </div>
+          </div>
+          <aside class="sample-photo">
+            <div class="sample-overline"><span>Just looking around?</span><span>Sample / 01</span></div>
+            <button id="btnSampleTry" class="sample-image-button" type="button" aria-label="Try a sample photo">
+              <img src="assets/sample-lake.jpg" alt="Mountain lake reflecting pine forest and snowy peaks" width="756" height="398">
+              <span class="sample-open" aria-hidden="true">↗</span>
+            </button>
+            <div class="sample-caption"><span>Lake reflections &nbsp; / &nbsp; JPEG</span><button id="btnSampleTryCaption" type="button">Try this photo <span aria-hidden="true">→</span></button></div>
+          </aside>
           </div>
 
           <div id="intakeError" class="alert-banner is-error hidden" role="alert">
@@ -569,6 +599,12 @@
         </div>
       </section>
     </main>
+
+    <div class="privacy-notes" aria-label="Privacy promises">
+      <span><b aria-hidden="true">◉</b> No uploads. Not even a little.</span>
+      <span><b aria-hidden="true">↶</b> Your original is always safe.</span>
+      <span><b aria-hidden="true">⌁</b> Made to work offline.</span>
+    </div>
 
     <section class="history-strip-section" aria-label="Recently processed images">
       <div class="row-between">
