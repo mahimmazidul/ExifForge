@@ -11,12 +11,14 @@
     (function () {
       try {
         var saved = localStorage.getItem("exifforge_theme_v1");
-        var theme = saved === "light" || saved === "dark"
-          ? saved
-          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        var theme = saved === "light" || saved === "dark" ? saved : "light";
         document.documentElement.dataset.theme = theme;
+        var themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) themeColor.setAttribute("content", theme === "light" ? "#f9f8f4" : "#101112");
       } catch (e) {
-        document.documentElement.dataset.theme = "dark";
+        document.documentElement.dataset.theme = "light";
+        var fallbackThemeColor = document.querySelector('meta[name="theme-color"]');
+        if (fallbackThemeColor) fallbackThemeColor.setAttribute("content", "#f9f8f4");
       }
     })();
   </script>

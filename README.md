@@ -6,7 +6,7 @@ Clean, inspect, and rewrite photo EXIF metadata right in your browser. Everythin
 
 Photos carry a lot of hidden info: the camera model, lens settings, editing software tags, thumbnails, and exact GPS coordinates. ExifForge strips all of that out cleanly, lets you pick realistic camera and location metadata (or clone it from another photo you own), and rebuilds the file directly in memory.
 
-It works in both **Dark** and **Light** modes (toggle right from the top bar — remembers your choice automatically) and ships with self-hosted **Instrument Serif**, **DM Sans**, and **JetBrains Mono** fonts so the app stays completely offline with zero third-party requests.
+It opens in **Light** mode by default, and you can switch to **Dark** from the top bar; ExifForge remembers your choice on that device. It ships with self-hosted **Instrument Serif**, **DM Sans**, and **JetBrains Mono** fonts so the app stays completely offline with zero third-party requests.
 
 ## How to use it
 
