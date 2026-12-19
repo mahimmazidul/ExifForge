@@ -64,14 +64,43 @@
       return { lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)) };
     }
 
+    function getPalette() {
+      const light = typeof document !== "undefined" && document.documentElement.dataset.theme === "light";
+      if (light) {
+        return {
+          ocean: "#efeee9",
+          grid: "#e2e0d9",
+          land: "#d9d7cf",
+          coast: "#b9b6ac",
+          city: "#8f8d84",
+          crosshair: "#b69870",
+          accent: "#9c6216",
+          pinRing: "#fafaf8",
+          label: "#18191b"
+        };
+      }
+      return {
+        ocean: "#141518",
+        grid: "#1f2024",
+        land: "#222429",
+        coast: "#363840",
+        city: "#52545c",
+        crosshair: "#4d4030",
+        accent: "#d49b4b",
+        pinRing: "#111214",
+        label: "#e8e7e3"
+      };
+    }
+
     function draw() {
       const { w, h } = resize();
       const b = getBounds();
+      const pal = getPalette();
 
-      ctx.fillStyle = "#141518";
+      ctx.fillStyle = pal.ocean;
       ctx.fillRect(0, 0, w, h);
 
-      ctx.strokeStyle = "#1f2024";
+      ctx.strokeStyle = pal.grid;
       ctx.lineWidth = 1;
       const stepLon = state.zoom === "region" ? 10 : 30;
       const stepLat = state.zoom === "region" ? 10 : 30;
@@ -94,8 +123,8 @@
         }
       }
 
-      ctx.fillStyle = "#222429";
-      ctx.strokeStyle = "#363840";
+      ctx.fillStyle = pal.land;
+      ctx.strokeStyle = pal.coast;
       ctx.lineWidth = 1;
 
       for (let i = 0; i < LAND_POLYGONS.length; i++) {
@@ -115,7 +144,7 @@
         root.ExifData.CITY_PRESETS.forEach((c) => {
           const cp = project(c.clusters[0].lat, c.clusters[0].lon, w, h, b);
           if (cp.x >= 4 && cp.x <= w - 4 && cp.y >= 4 && cp.y <= h - 4) {
-            ctx.fillStyle = "#52545c";
+            ctx.fillStyle = pal.city;
             ctx.beginPath();
             ctx.arc(cp.x, cp.y, 1.8, 0, Math.PI * 2);
             ctx.fill();
@@ -124,7 +153,7 @@
       }
 
       const pin = project(state.lat, state.lon, w, h, b);
-      ctx.strokeStyle = "#4d4030";
+      ctx.strokeStyle = pal.crosshair;
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
       ctx.moveTo(0, pin.y);
@@ -135,23 +164,23 @@
       ctx.setLineDash([]);
 
       const rad = ((state.heading - 90) * Math.PI) / 180;
-      ctx.strokeStyle = "#d49b4b";
+      ctx.strokeStyle = pal.accent;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(pin.x, pin.y);
       ctx.lineTo(pin.x + Math.cos(rad) * 18, pin.y + Math.sin(rad) * 18);
       ctx.stroke();
 
-      ctx.fillStyle = "#d49b4b";
+      ctx.fillStyle = pal.accent;
       ctx.beginPath();
       ctx.arc(pin.x, pin.y, 4.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#111214";
+      ctx.strokeStyle = pal.pinRing;
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
       ctx.font = "500 11px monospace";
-      ctx.fillStyle = "#e8e7e3";
+      ctx.fillStyle = pal.label;
       const labelText = state.label || `${state.lat.toFixed(2)}, ${state.lon.toFixed(2)}`;
       const tx = pin.x + 10 + ctx.measureText(labelText).width > w ? pin.x - 10 - ctx.measureText(labelText).width : pin.x + 10;
       const ty = Math.max(16, pin.y - 8);

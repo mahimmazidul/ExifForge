@@ -8,6 +8,7 @@
 
   const PRESETS_KEY = "exifforge_presets_v1";
   const HISTORY_KEY = "exifforge_history_v1";
+  const THEME_KEY = "exifforge_theme_v1";
   const MAX_BATCH = 20;
   const MAX_HISTORY = 10;
 
@@ -1887,6 +1888,10 @@
     };
     $("btnDemoInline").addEventListener("click", (e) => { e.stopPropagation(); launchDemo(); });
     $("btnHeaderDemo").addEventListener("click", launchDemo);
+    $("btnThemeToggle").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      applyTheme(next);
+    });
     $("btnHeaderReset").addEventListener("click", resetAll);
     $("btnProcessAnother").addEventListener("click", resetAll);
     $("btnGoToInject").addEventListener("click", () => switchTab("inject"));
@@ -2126,7 +2131,21 @@
     });
   }
 
+  function applyTheme(theme) {
+    const resolved = theme === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = resolved;
+    const btn = $("btnThemeToggle");
+    if (btn) btn.textContent = resolved === "light" ? "Dark" : "Light";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", resolved === "light" ? "#fafaf8" : "#111214");
+    try {
+      localStorage.setItem(THEME_KEY, resolved);
+    } catch (e) {}
+    if (mapController) mapController.draw();
+  }
+
   function init() {
+    applyTheme(document.documentElement.dataset.theme || "dark");
     loadStorage();
     renderDeviceFilters();
     renderDeviceGrid();
